@@ -1,5 +1,7 @@
 # Specter
 
+LIVE DEMO: https://bigspecter.vercel.app/
+
 **Privacy-first Solana toolkit for token launches, viral onboarding, and discreet spending.**
 
 Specter is a Next.js application that enables private token launches on Pump.fun through a guided wizard flow, combined with a browser wallet extension for claim-based viral distribution — plus **NO-KYC debit cards** so you can **spend your Solana earnings discreetly** with **Apple Pay and Google Pay straight out of Specter Wallet**.
