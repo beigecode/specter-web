@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=1280, height=800">
+  <title>Specter Wallet - Screenshot</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      width: 1280px;
+      height: 800px;
+      background: linear-gradient(135deg, #0f0f0f 0%, #1a1a2e 50%, #16213e 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      position: relative;
+    }
+    
+    /* Background decoration */
+    .bg-glow {
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(167, 139, 250, 0.15) 0%, transparent 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    
+    .container {
+      display: flex;
+      align-items: center;
+      gap: 100px;
+      position: relative;
+      z-index: 1;
+    }
+    
+    /* Promo text */
+    .promo {
+      max-width: 380px;
+      color: #fff;
+    }
+    
+    .promo h1 {
+      font-size: 44px;
+      font-weight: 600;
+      line-height: 1.15;
+      margin-bottom: 20px;
+    }
+    
+    .promo h1 span {
+      background: linear-gradient(135deg, #a78bfa 0%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .promo p {
+      font-size: 17px;
+      line-height: 1.6;
+      color: rgba(255,255,255,0.7);
+      margin-bottom: 28px;
+    }
+    
+    .features {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .feature {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: rgba(255,255,255,0.8);
+      font-size: 14px;
+    }
+    
+    .feature-icon {
+      width: 32px;
+      height: 32px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+    
+    /* Wallet mockup */
+    .wallet {
+      width: 320px;
+      height: 560px;
+      background: #faf8f5;
+      border-radius: 16px;
+      box-shadow: 0 25px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.1);
+      display: flex;
+      flex-direction: column;
+      color: #1a1a1a;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid #e8e4df;
+    }
+    
+    .logo-area {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .ghost-icon {
+      font-size: 18px;
+      opacity: 0.8;
+    }
+    
+    .logo-text {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 2px;
+    }
+    
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .network-toggle {
+      display: flex;
+      border: 1px solid #e8e4df;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    
+    .network-btn {
+      padding: 3px 8px;
+      font-size: 10px;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: #888;
+    }
+    
+    .network-btn.active {
+      background: #1a1a1a;
+      color: #faf8f5;
+    }
+    
+    .lock-btn {
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #888;
+      font-size: 12px;
+    }
+    
+    /* Account */
+    .account {
+      padding: 14px 16px;
+      border-bottom: 1px solid #e8e4df;
+    }
+    
+    .account-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #888;
+    }
+    
+    .address {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+      font-family: 'SF Mono', Monaco, monospace;
+      font-size: 12px;
+      color: rgba(26,26,26,0.8);
+    }
+    
+    .copy-icon {
+      font-size: 10px;
+      opacity: 0.5;
+    }
+    
+    /* Balance */
+    .balance-section {
+      flex: 1;
+      padding: 24px 20px;
+    }
+    
+    .balance-display {
+      text-align: center;
+    }
+    
+    .balance-amount {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 10px;
+    }
+    
+    .balance-value {
+      font-size: 36px;
+      font-weight: 500;
+      font-family: 'SF Mono', Monaco, monospace;
+      letter-spacing: -1px;
+    }
+    
+    .balance-unit {
+      font-size: 16px;
+      color: #888;
+    }
+    
+    .refresh-btn {
+      margin-left: 6px;
+      font-size: 12px;
+      opacity: 0.5;
+    }
+    
+    /* Quick Actions */
+    .quick-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 28px;
+    }
+    
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 16px;
+      border: 1px solid #e8e4df;
+      border-radius: 10px;
+      background: transparent;
+    }
+    
+    .action-icon {
+      font-size: 18px;
+      opacity: 0.6;
+    }
+    
+    .action-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+    
+    /* Claim CTA */
+    .claim-cta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 20px;
+      padding: 14px;
+      border: 1px solid #e8e4df;
+      border-radius: 10px;
+    }
+    
+    .claim-icon-wrap {
+      width: 40px;
+      height: 40px;
+      border: 1px solid #e8e4df;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    
+    .claim-text h4 {
+      font-size: 13px;
+      font-weight: 500;
+    }
+    
+    .claim-text p {
+      font-size: 11px;
+      color: #888;
+      margin-top: 2px;
+    }
+    
+    /* Activity */
+    .activity {
+      padding: 14px 16px;
+      border-top: 1px solid #e8e4df;
+    }
+    
+    .activity-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    
+    .activity-label {
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #888;
+      font-weight: 600;
+    }
+    
+    .activity-refresh {
+      font-size: 10px;
+      color: #888;
+    }
+    
+    .tx-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    
+    .tx-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border: 1px solid #e8e4df;
+      border-radius: 6px;
+      font-size: 11px;
+    }
+    
+    .tx-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    
+    .tx-arrow {
+      font-family: monospace;
+    }
+    
+    .tx-arrow.receive {
+      color: #1a1a1a;
+    }
+    
+    .tx-arrow.send {
+      color: #888;
+    }
+    
+    .tx-type {
+      color: rgba(26,26,26,0.8);
+      text-transform: capitalize;
+    }
+    
+    .tx-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'SF Mono', Monaco, monospace;
+    }
+    
+    .tx-amount.receive {
+      color: #1a1a1a;
+    }
+    
+    .tx-amount.send {
+      color: #888;
+    }
+    
+    .tx-link {
+      opacity: 0.3;
+      font-size: 9px;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  
+  <div class="container">
+    <!-- Promotional Text -->
+    <div class="promo">
+      <h1>Privacy-First <span>Solana</span> Wallet</h1>
+      <p>Shield your transactions, claim tokens privately, and take control of your on-chain identity.</p>
+      <div class="features">
+        <div class="feature">
+          <div class="feature-icon">👻</div>
+          <span>Privacy-preserving claim links</span>
+        </div>
+        <div class="feature">
+          <div class="feature-icon">🔐</div>
+          <span>Secure encrypted vault</span>
+        </div>
+        <div class="feature">
+          <div class="feature-icon">⚡</div>
+          <span>Blazing fast Solana network</span>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Wallet Mockup -->
+    <div class="wallet">
+      <div class="header">
+        <div class="logo-area">
+          <span class="ghost-icon">👻</span>
+          <span class="logo-text">SPECTER</span>
+        </div>
+        <div class="header-controls">
+          <div class="network-toggle">
+            <button class="network-btn active">Main</button>
+            <button class="network-btn">Dev</button>
+          </div>
+          <div class="lock-btn">🔒</div>
+        </div>
+      </div>
+      
+      <div class="account">
+        <div class="account-label">Account 1</div>
+        <div class="address">
+          <span>7xKX...3mPq</span>
+          <span class="copy-icon">📋</span>
+        </div>
+      </div>
+      
+      <div class="balance-section">
+        <div class="balance-display">
+          <div class="balance-amount">
+            <span class="balance-value">12.4521</span>
+            <span class="balance-unit">SOL</span>
+            <span class="refresh-btn">🔄</span>
+          </div>
+        </div>
+        
+        <div class="quick-actions">
+          <div class="action-btn">
+            <span class="action-icon">📋</span>
+            <span class="action-label">Receive</span>
+          </div>
+          <div class="action-btn">
+            <span class="action-icon">🎁</span>
+            <span class="action-label">Claim</span>
+          </div>
+        </div>
+        
+        <div class="claim-cta">
+          <div class="claim-icon-wrap">🎁</div>
+          <div class="claim-text">
+            <h4>Invite to Specter</h4>
+            <p>Create a claim link</p>
+          </div>
+        </div>
+      </div>
+      
+      <div class="activity">
+        <div class="activity-header">
+          <span class="activity-label">Activity</span>
+          <span class="activity-refresh">Refresh</span>
+        </div>
+        <div class="tx-list">
+          <div class="tx-item">
+            <div class="tx-left">
+              <span class="tx-arrow receive">↓</span>
+              <span class="tx-type">Receive</span>
+            </div>
+            <div class="tx-right">
+              <span class="tx-amount receive">+2.5000</span>
+              <span class="tx-link">↗</span>
+            </div>
+          </div>
+          <div class="tx-item">
+            <div class="tx-left">
+              <span class="tx-arrow send">↑</span>
+              <span class="tx-type">Send</span>
+            </div>
+            <div class="tx-right">
+              <span class="tx-amount send">-0.1234</span>
+              <span class="tx-link">↗</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

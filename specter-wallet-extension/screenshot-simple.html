@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Specter Wallet Screenshot</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    
+    :root {
+      --paper: #0a0a0a;
+      --ink: #fafafa;
+      --muted: #a3a3a3;
+      --hairline: #262626;
+    }
+    
+    body {
+      width: 1280px;
+      height: 800px;
+      background: linear-gradient(145deg, #050505 0%, #0a0a0a 50%, #0d0d12 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      position: relative;
+    }
+    
+    /* Grain overlay */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    }
+    
+    .glow {
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, rgba(250, 250, 250, 0.04) 0%, transparent 60%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    
+    .wallet {
+      position: relative;
+      width: 300px;
+      flex-shrink: 0;
+      background: var(--paper);
+      border-radius: 14px;
+      border: 1px solid var(--hairline);
+      box-shadow: 0 40px 100px rgba(0,0,0,0.8), 0 0 40px rgba(250,250,250,0.03);
+      color: var(--ink);
+      overflow: hidden;
+    }
+    
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    
+    .logo { display: flex; align-items: center; gap: 8px; }
+    .logo svg { width: 18px; height: 18px; fill: var(--ink); opacity: 0.8; }
+    .logo-text { font-size: 12px; font-weight: 500; letter-spacing: 2px; text-transform: uppercase; }
+    
+    .controls { display: flex; align-items: center; gap: 12px; }
+    .network { display: flex; border: 1px solid var(--hairline); border-radius: 4px; overflow: hidden; }
+    .network button { 
+      padding: 5px 10px; 
+      font-size: 11px; 
+      font-family: inherit;
+      background: transparent; 
+      border: none; 
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .network button.active { 
+      background: var(--ink); 
+      color: var(--paper); 
+    }
+    .lock svg { width: 16px; height: 16px; fill: var(--muted); }
+    
+    .account {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .account-label { 
+      font-size: 10px; 
+      text-transform: uppercase; 
+      letter-spacing: 1.5px; 
+      color: var(--muted); 
+    }
+    .address { 
+      display: flex; 
+      align-items: center; 
+      gap: 8px; 
+      margin-top: 6px; 
+      font-family: 'IBM Plex Mono', monospace; 
+      font-size: 14px; 
+      color: rgba(250,250,250,0.8); 
+    }
+    .address svg { width: 12px; height: 12px; fill: var(--muted); opacity: 0.5; }
+    
+    .balance {
+      padding: 24px 16px;
+      text-align: center;
+    }
+    .balance-row { 
+      display: flex; 
+      align-items: baseline; 
+      justify-content: center; 
+      gap: 8px; 
+    }
+    .balance-value { 
+      font-size: 32px; 
+      font-weight: 500; 
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1px;
+    }
+    .balance-unit { font-size: 16px; color: var(--muted); }
+    .refresh svg { width: 12px; height: 12px; fill: var(--muted); opacity: 0.4; margin-left: 4px; }
+    
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 0 16px;
+    }
+    .action {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 12px;
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      transition: all 0.2s;
+    }
+    .action:hover {
+      border-color: var(--muted);
+      background: rgba(250,250,250,0.02);
+    }
+    .action svg { width: 16px; height: 16px; fill: var(--ink); opacity: 0.6; }
+    .action-label { 
+      font-size: 9px; 
+      font-weight: 500; 
+      text-transform: uppercase; 
+      letter-spacing: 1.5px; 
+    }
+    
+    .cta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 12px 16px;
+      padding: 12px;
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+    }
+    .cta-icon { 
+      width: 34px; 
+      height: 34px; 
+      border: 1px solid var(--hairline); 
+      border-radius: 50%; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      flex-shrink: 0;
+    }
+    .cta-icon svg { width: 14px; height: 14px; fill: var(--ink); opacity: 0.6; }
+    .cta-text h4 { font-size: 12px; font-weight: 500; }
+    .cta-text p { font-size: 10px; color: var(--muted); margin-top: 1px; }
+    
+    .activity {
+      padding: 12px 16px;
+      border-top: 1px solid var(--hairline);
+    }
+    .activity-header { 
+      display: flex; 
+      justify-content: space-between; 
+      margin-bottom: 8px; 
+    }
+    .activity-label { 
+      font-size: 9px; 
+      text-transform: uppercase; 
+      letter-spacing: 1.5px; 
+      color: var(--muted); 
+      font-weight: 500; 
+    }
+    .activity-refresh { font-size: 10px; color: var(--muted); }
+    .tx-list { display: flex; flex-direction: column; gap: 6px; }
+    .tx { 
+      display: flex; 
+      justify-content: space-between; 
+      padding: 10px; 
+      border: 1px solid var(--hairline); 
+      border-radius: 6px; 
+      font-size: 11px; 
+    }
+    .tx-left { display: flex; align-items: center; gap: 8px; }
+    .tx-arrow { 
+      font-family: 'IBM Plex Mono', monospace; 
+      font-size: 14px; 
+    }
+    .tx-arrow.in { color: var(--ink); }
+    .tx-arrow.out { color: var(--muted); }
+    .tx-type { color: rgba(250,250,250,0.8); }
+    .tx-right { font-family: 'IBM Plex Mono', monospace; }
+    .tx-amount.in { color: var(--ink); }
+    .tx-amount.out { color: var(--muted); }
+    
+    .tagline {
+      position: absolute;
+      bottom: 50px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      opacity: 0.6;
+    }
+    
+    .container {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 50px;
+      width: 100%;
+      padding: 0 100px;
+    }
+    
+    .headline {
+      max-width: 380px;
+      flex-shrink: 1;
+    }
+    
+    .headline h1 {
+      font-size: 38px;
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--ink);
+      margin-bottom: 16px;
+    }
+    
+    .headline p {
+      font-size: 15px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+  
+  <div class="container">
+    <div class="headline">
+      <h1>Rebirth of Privacy on Solana</h1>
+      <p>Shield your transactions, claim tokens privately, and take control of your on-chain identity.</p>
+    </div>
+  
+    <div class="wallet">
+    <div class="header">
+      <div class="logo">
+        <!-- Specter Ghost Logo SVG -->
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2C6.48 2 2 6.48 2 12v8c0 1.1.9 2 2 2h1c1.1 0 2-.9 2-2v-1c0-.55.45-1 1-1s1 .45 1 1v1c0 1.1.9 2 2 2h2c1.1 0 2-.9 2-2v-1c0-.55.45-1 1-1s1 .45 1 1v1c0 1.1.9 2 2 2h1c1.1 0 2-.9 2-2v-8c0-5.52-4.48-10-10-10zm-2.5 11c-.83 0-1.5-.67-1.5-1.5S8.67 10 9.5 10s1.5.67 1.5 1.5S10.33 13 9.5 13zm5 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+        </svg>
+        <span class="logo-text">Specter</span>
+      </div>
+      <div class="controls">
+        <div class="network">
+          <button class="active">Main</button>
+          <button>Dev</button>
+        </div>
+        <span class="lock">
+          <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+        </span>
+      </div>
+    </div>
+    
+    <div class="account">
+      <div class="account-label">Account 1</div>
+      <div class="address">
+        <span>7xKXq...3mPq</span>
+        <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+      </div>
+    </div>
+    
+    <div class="balance">
+      <div class="balance-row">
+        <span class="balance-value">12.4521</span>
+        <span class="balance-unit">SOL</span>
+        <span class="refresh">
+          <svg viewBox="0 0 24 24"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        </span>
+      </div>
+    </div>
+    
+    <div class="actions">
+      <div class="action">
+        <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+        <span class="action-label">Receive</span>
+      </div>
+      <div class="action">
+        <svg viewBox="0 0 24 24"><path d="M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z"/></svg>
+        <span class="action-label">Claim</span>
+      </div>
+    </div>
+    
+    <div class="cta">
+      <div class="cta-icon">
+        <svg viewBox="0 0 24 24"><path d="M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z"/></svg>
+      </div>
+      <div class="cta-text">
+        <h4>Invite to Specter</h4>
+        <p>Create a privacy claim link</p>
+      </div>
+    </div>
+    
+    <div class="activity">
+      <div class="activity-header">
+        <span class="activity-label">Activity</span>
+        <span class="activity-refresh">Refresh</span>
+      </div>
+      <div class="tx-list">
+        <div class="tx">
+          <div class="tx-left">
+            <span class="tx-arrow in">↓</span>
+            <span class="tx-type">Receive</span>
+          </div>
+          <div class="tx-right">
+            <span class="tx-amount in">+2.5000</span>
+          </div>
+        </div>
+        <div class="tx">
+          <div class="tx-left">
+            <span class="tx-arrow out">↑</span>
+            <span class="tx-type">Send</span>
+          </div>
+          <div class="tx-right">
+            <span class="tx-amount out">-0.1234</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+  
+  <div class="tagline">Privacy-First Solana Wallet</div>
+</body>
+</html>

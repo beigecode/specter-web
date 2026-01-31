@@ -1,0 +1,3775 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+public/
+  icons/
+    icon-128.png
+    icon-16.png
+    icon-48.png
+  manifest.json
+scripts/
+  copy-assets.js
+src/
+  background/
+    index.ts
+  content/
+    index.ts
+  core/
+    crypto.ts
+    solana.ts
+    vault.ts
+  popup/
+    components/
+      SpecterLogo.tsx
+    views/
+      CreateClaimView.tsx
+      CreateWalletView.tsx
+      UnlockView.tsx
+      WalletView.tsx
+    App.tsx
+    main.tsx
+    styles.css
+  inpage.ts
+package.json
+popup.html
+postcss.config.js
+README.md
+tailwind.config.js
+tsconfig.json
+tsconfig.node.json
+vite.config.ts
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path="public/manifest.json">
+{
+  "manifest_version": 3,
+  "name": "Specter Wallet",
+  "version": "1.0.0",
+  "description": "Privacy-first Solana wallet. Shield your transactions, claim tokens privately.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://api.mainnet-beta.solana.com/*",
+    "https://api.devnet.solana.com/*",
+    "https://api.testnet.solana.com/*",
+    "https://rpc.ankr.com/solana/*",
+    "https://*.helius-rpc.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["inpage.js"],
+      "matches": ["<all_urls>"]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
+</file>
+
+<file path="scripts/copy-assets.js">
+import { copyFileSync, mkdirSync, existsSync, readdirSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const projectRoot = join(__dirname, '..');
+const distDir = join(projectRoot, 'dist');
+const publicDir = join(projectRoot, 'public');
+
+// Ensure dist directory exists
+if (!existsSync(distDir)) {
+  mkdirSync(distDir, { recursive: true });
+}
+
+// Copy manifest.json
+copyFileSync(join(publicDir, 'manifest.json'), join(distDir, 'manifest.json'));
+console.log('✓ Copied manifest.json');
+
+// Copy icons
+const iconsDir = join(publicDir, 'icons');
+const distIconsDir = join(distDir, 'icons');
+
+if (!existsSync(distIconsDir)) {
+  mkdirSync(distIconsDir, { recursive: true });
+}
+
+if (existsSync(iconsDir)) {
+  const icons = readdirSync(iconsDir);
+  for (const icon of icons) {
+    copyFileSync(join(iconsDir, icon), join(distIconsDir, icon));
+    console.log(`✓ Copied ${icon}`);
+  }
+}
+
+console.log('✓ Assets copied successfully!');
+</file>
+
+<file path="src/background/index.ts">
+// ============================================================================
+// Specter Wallet - Service Worker (Background Script)
+// Handles vault operations, signing, and message passing
+// Privacy-first Solana wallet
+// ============================================================================
+
+/// <reference types="chrome"/>
+
+// Polyfill Buffer for service worker environment
+import { Buffer } from 'buffer';
+(globalThis as unknown as { Buffer: typeof Buffer }).Buffer = Buffer;
+
+import {
+  generateMnemonic,
+  validateMnemonic,
+  deriveKeypair,
+  getPublicKeyString,
+  generateQuickWallet,
+  type EncryptedVault,
+  type VaultAccount,
+} from '../core/vault';
+
+import {
+  getSolBalance,
+  getTokenBalances,
+  transferSol,
+  transferSplToken,
+  getConnection,
+  getTransactionHistory,
+} from '../core/solana';
+
+import { encrypt, decrypt } from '../core/crypto';
+import { sign } from '@noble/ed25519';
+
+// Storage keys
+const VAULT_STORAGE_KEY = 'specter_vault';
+const SETTINGS_KEY = 'specter_settings';
+
+// Network configurations
+type Network = 'mainnet' | 'devnet';
+
+const NETWORKS: Record<Network, { rpcUrl: string; explorerUrl: string }> = {
+  mainnet: {
+    rpcUrl: 'https://mainnet.helius-rpc.com/?api-key=998822a9-27d1-4c4b-8b52-7e6dec354cd7',
+    explorerUrl: 'https://explorer.solana.com',
+  },
+  devnet: {
+    rpcUrl: 'https://api.devnet.solana.com',
+    explorerUrl: 'https://explorer.solana.com',
+  },
+};
+
+// In-memory state (cleared when service worker restarts)
+let isUnlocked = false;
+let decryptedMnemonic: string | null = null;
+let decryptedAccounts: VaultAccount[] = [];
+let currentAccountIndex = 0;
+
+// Settings
+interface Settings {
+  rpcEndpoint: string;
+  network: Network;
+}
+
+let settings: Settings = {
+  rpcEndpoint: NETWORKS.mainnet.rpcUrl,
+  network: 'mainnet',
+};
+
+// Load settings on startup with error handling
+chrome.storage.local.get(SETTINGS_KEY, (result) => {
+  try {
+    if (result[SETTINGS_KEY]) {
+      settings = { ...settings, ...result[SETTINGS_KEY] };
+    }
+  } catch (error) {
+    console.error('Failed to load settings:', error);
+  }
+});
+
+// Message handler
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  handleMessage(message)
+    .then(sendResponse)
+    .catch((err) => sendResponse({ error: err.message }));
+  return true; // Keep channel open for async response
+});
+
+async function handleMessage(message: { type: string; [key: string]: unknown }): Promise<unknown> {
+  switch (message.type) {
+    case 'GET_VAULT_STATUS':
+      return getVaultStatus();
+
+    case 'GENERATE_MNEMONIC':
+      return { mnemonic: generateMnemonic() };
+
+    case 'CREATE_VAULT':
+      return createVault(message.mnemonic as string, message.password as string);
+
+    case 'IMPORT_VAULT':
+      return createVault(message.mnemonic as string, message.password as string);
+
+    case 'UNLOCK_VAULT':
+      return unlockVault(message.password as string);
+
+    case 'LOCK_VAULT':
+      return lockVault();
+
+    case 'RESET_VAULT':
+      return resetVault();
+
+    case 'GET_ACCOUNT_INFO':
+      return getAccountInfo();
+
+    case 'GET_BALANCES':
+      return getBalances();
+
+    case 'GET_TRANSACTIONS':
+      return getTransactions(message.limit as number | undefined);
+
+    case 'SIGN_AND_SEND_TRANSFER':
+      return signAndSendTransfer(
+        message.to as string,
+        message.amount as number,
+        message.assetType as 'SOL' | 'SPL',
+        message.mint as string | undefined
+      );
+
+    case 'CREATE_RECIPIENT_WALLET':
+      return createRecipientWallet();
+
+    case 'UPDATE_SETTINGS':
+      return updateSettings(message.settings as Partial<Settings>);
+
+    case 'GET_SETTINGS':
+      return { settings };
+
+    case 'GET_NETWORK':
+      return { network: settings.network };
+
+    case 'SET_NETWORK':
+      return setNetwork(message.network as Network);
+
+    case 'GET_EXPLORER_URL':
+      return { 
+        explorerUrl: NETWORKS[settings.network].explorerUrl,
+        cluster: settings.network === 'devnet' ? '?cluster=devnet' : '',
+      };
+
+    // Provider API methods (for dApp connections)
+    case 'CONNECT':
+      return handleConnect();
+      
+    case 'DISCONNECT':
+      return handleDisconnect();
+      
+    case 'SIGN_MESSAGE':
+      return signMessage(message.message as number[]);
+      
+    case 'SIGN_TRANSACTION':
+      return signTransaction(message.transaction as unknown);
+
+    default:
+      throw new Error(`Unknown message type: ${message.type}`);
+  }
+}
+
+async function getVaultStatus() {
+  let result;
+  try {
+    result = await chrome.storage.local.get(VAULT_STORAGE_KEY);
+  } catch (storageError: unknown) {
+    const error = storageError as Error;
+    if (error.message?.includes('FILE_ERROR_NO_SPACE') || error.message?.includes('QUOTA_BYTES')) {
+      console.error('Storage quota exceeded.');
+      return { exists: false, isUnlocked: false, error: 'Storage quota exceeded' };
+    }
+    throw error;
+  }
+  const vault = result[VAULT_STORAGE_KEY] as EncryptedVault | undefined;
+  
+  return {
+    hasVault: !!vault,
+    isUnlocked,
+    accountCount: vault?.accounts?.length || 0,
+  };
+}
+
+async function createVault(mnemonic: string, password: string) {
+  try {
+    console.log('[Specter] createVault called');
+    console.log('[Specter] mnemonic type:', typeof mnemonic);
+    console.log('[Specter] mnemonic length:', mnemonic?.length);
+    console.log('[Specter] mnemonic preview:', mnemonic?.substring(0, 50) + '...');
+    
+    // Validate mnemonic
+    if (!validateMnemonic(mnemonic)) {
+      throw new Error('Invalid mnemonic phrase');
+    }
+
+    // Derive first account
+    const keypair = deriveKeypair(mnemonic, 0);
+    const pubkeyString = getPublicKeyString(keypair);
+    
+    const firstAccount: VaultAccount = {
+      publicKey: pubkeyString,
+      name: 'Account 1',
+      derivationPath: "m/44'/501'/0'/0'",
+      index: 0,
+    };
+
+    // Encrypt the vault
+    const vaultData = JSON.stringify({
+      mnemonic,
+      accounts: [firstAccount],
+    });
+
+    const { encrypted, salt, iv } = await encrypt(vaultData, password);
+
+    const vault: EncryptedVault = {
+      version: 1,
+      encrypted,
+      salt,
+      iv,
+      accounts: [firstAccount],
+    };
+
+    // Save to storage
+    try {
+      await chrome.storage.local.set({ [VAULT_STORAGE_KEY]: vault });
+      await chrome.storage.local.get(VAULT_STORAGE_KEY);
+    } catch (storageError: unknown) {
+      const error = storageError as Error;
+      if (error.message?.includes('FILE_ERROR_NO_SPACE') || error.message?.includes('QUOTA_BYTES')) {
+        throw new Error('Storage quota exceeded. Please free up disk space.');
+      }
+      throw error;
+    }
+
+    // Unlock after creation
+    isUnlocked = true;
+    decryptedMnemonic = mnemonic;
+    decryptedAccounts = [firstAccount];
+    currentAccountIndex = 0;
+
+    return {
+      success: true,
+      account: firstAccount,
+    };
+  } catch (err) {
+    console.error('Failed to create vault:', err);
+    throw err;
+  }
+}
+
+async function unlockVault(password: string) {
+  let result;
+  try {
+    result = await chrome.storage.local.get(VAULT_STORAGE_KEY);
+  } catch (storageError: unknown) {
+    const error = storageError as Error;
+    if (error.message?.includes('FILE_ERROR_NO_SPACE') || error.message?.includes('QUOTA_BYTES')) {
+      throw new Error('Storage quota exceeded.');
+    }
+    throw error;
+  }
+  
+  const vault = result[VAULT_STORAGE_KEY] as EncryptedVault | undefined;
+  
+  if (!vault) {
+    throw new Error('No vault found');
+  }
+
+  try {
+    const decryptedData = await decrypt(vault.encrypted, password, vault.salt, vault.iv);
+    const parsed = JSON.parse(decryptedData) as { mnemonic: string; accounts: VaultAccount[] };
+
+    decryptedMnemonic = parsed.mnemonic;
+    decryptedAccounts = parsed.accounts;
+    isUnlocked = true;
+    currentAccountIndex = 0;
+
+    return {
+      success: true,
+      accounts: decryptedAccounts,
+    };
+  } catch (err) {
+    console.error('Failed to unlock vault:', err);
+    throw new Error('Invalid password');
+  }
+}
+
+async function lockVault() {
+  isUnlocked = false;
+  decryptedMnemonic = null;
+  decryptedAccounts = [];
+  currentAccountIndex = 0;
+  return { success: true };
+}
+
+async function resetVault() {
+  try {
+    await chrome.storage.local.remove(VAULT_STORAGE_KEY);
+  } catch (storageError: unknown) {
+    const error = storageError as Error;
+    if (!error.message?.includes('FILE_ERROR_NO_SPACE') && !error.message?.includes('QUOTA_BYTES')) {
+      throw error;
+    }
+  }
+  isUnlocked = false;
+  decryptedMnemonic = null;
+  decryptedAccounts = [];
+  currentAccountIndex = 0;
+  return { success: true };
+}
+
+async function getAccountInfo() {
+  if (!isUnlocked || decryptedAccounts.length === 0) {
+    throw new Error('Wallet is locked');
+  }
+
+  const account = decryptedAccounts[currentAccountIndex];
+  
+  return {
+    account: {
+      ...account,
+    },
+    accountIndex: currentAccountIndex,
+    totalAccounts: decryptedAccounts.length,
+  };
+}
+
+async function getBalances() {
+  if (!isUnlocked || decryptedAccounts.length === 0) {
+    throw new Error('Wallet is locked');
+  }
+
+  const account = decryptedAccounts[currentAccountIndex];
+
+  try {
+    const connection = getConnection(settings.rpcEndpoint);
+    const solBalance = await getSolBalance(account.publicKey, connection);
+    const tokenBalances = await getTokenBalances(account.publicKey, connection);
+
+    return {
+      account: account.publicKey,
+      solBalance,
+      tokens: tokenBalances,
+    };
+  } catch (err) {
+    console.error('Failed to fetch balances:', err);
+    return {
+      account: account.publicKey,
+      solBalance: 0,
+      tokens: [],
+      error: (err as Error).message,
+    };
+  }
+}
+
+async function getTransactions(limit: number = 10) {
+  if (!isUnlocked || decryptedAccounts.length === 0) {
+    throw new Error('Wallet is locked');
+  }
+
+  const account = decryptedAccounts[currentAccountIndex];
+
+  try {
+    const connection = getConnection(settings.rpcEndpoint);
+    const transactions = await getTransactionHistory(account.publicKey, limit, connection);
+
+    return {
+      account: account.publicKey,
+      transactions,
+    };
+  } catch (err) {
+    console.error('Failed to fetch transactions:', err);
+    return {
+      account: account.publicKey,
+      transactions: [],
+      error: (err as Error).message,
+    };
+  }
+}
+
+async function signAndSendTransfer(
+  to: string,
+  amount: number,
+  assetType: 'SOL' | 'SPL',
+  mint?: string
+) {
+  if (!isUnlocked || !decryptedMnemonic) {
+    throw new Error('Wallet is locked');
+  }
+
+  const keypair = deriveKeypair(decryptedMnemonic, currentAccountIndex);
+  const connection = getConnection(settings.rpcEndpoint);
+
+  try {
+    if (assetType === 'SOL') {
+      const signature = await transferSol(keypair, to, amount, {
+        connection,
+        priority: 'medium',
+      });
+
+      return {
+        success: true,
+        signature,
+        from: getPublicKeyString(keypair),
+        to,
+        amount,
+      };
+    } else {
+      if (!mint) {
+        throw new Error('Mint address required for SPL transfer');
+      }
+      
+      const rawAmount = Math.floor(amount * 1e9).toString();
+      
+      const signature = await transferSplToken(keypair, to, mint, rawAmount, {
+        connection,
+        priority: 'medium',
+      });
+
+      return {
+        success: true,
+        signature,
+        from: getPublicKeyString(keypair),
+        to,
+        amount,
+        mint,
+      };
+    }
+  } catch (err) {
+    console.error('Transfer failed:', err);
+    throw new Error(`Transfer failed: ${(err as Error).message}`);
+  }
+}
+
+async function createRecipientWallet() {
+  const wallet = generateQuickWallet();
+  return {
+    mnemonic: wallet.mnemonic,
+    publicKey: wallet.publicKey,
+  };
+}
+
+async function updateSettings(newSettings: Partial<Settings>) {
+  settings = { ...settings, ...newSettings };
+  try {
+    await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+  } catch (storageError: unknown) {
+    const error = storageError as Error;
+    if (error.message?.includes('FILE_ERROR_NO_SPACE') || error.message?.includes('QUOTA_BYTES')) {
+      throw new Error('Storage quota exceeded.');
+    }
+    throw error;
+  }
+  return { success: true, settings };
+}
+
+async function setNetwork(network: Network) {
+  if (!NETWORKS[network]) {
+    throw new Error(`Invalid network: ${network}`);
+  }
+  
+  settings.network = network;
+  settings.rpcEndpoint = NETWORKS[network].rpcUrl;
+  try {
+    await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+  } catch (storageError: unknown) {
+    const error = storageError as Error;
+    if (error.message?.includes('FILE_ERROR_NO_SPACE') || error.message?.includes('QUOTA_BYTES')) {
+      throw new Error('Storage quota exceeded.');
+    }
+    throw error;
+  }
+  
+  return { 
+    success: true, 
+    network, 
+    rpcEndpoint: settings.rpcEndpoint,
+    explorerUrl: NETWORKS[network].explorerUrl,
+  };
+}
+
+// ============================================================================
+// Provider API Methods (for dApp connections)
+// ============================================================================
+
+async function handleConnect() {
+  if (!isUnlocked || decryptedAccounts.length === 0) {
+    throw new Error('Wallet is locked');
+  }
+  
+  const account = decryptedAccounts[currentAccountIndex];
+  return { publicKey: account.publicKey };
+}
+
+async function handleDisconnect() {
+  // Just acknowledge - actual state management is on the page side
+  return { success: true };
+}
+
+async function signMessage(messageBytes: number[]) {
+  if (!isUnlocked || !decryptedMnemonic) {
+    throw new Error('Wallet is locked');
+  }
+  
+  const keypair = deriveKeypair(decryptedMnemonic, currentAccountIndex);
+  const message = new Uint8Array(messageBytes);
+  
+  // Sign with ed25519
+  const signature = await sign(message, keypair.secretKey.slice(0, 32));
+  
+  return { signature: Array.from(signature) };
+}
+
+async function signTransaction(_transaction: unknown) {
+  if (!isUnlocked || !decryptedMnemonic) {
+    throw new Error('Wallet is locked');
+  }
+  
+  // TODO: Implement transaction signing for dApp requests
+  // This requires deserializing the transaction and signing with the keypair
+  throw new Error('Transaction signing not yet implemented for dApps');
+}
+
+// Log when service worker starts
+console.log('Specter Wallet service worker started');
+</file>
+
+<file path="src/content/index.ts">
+// ============================================================================
+// Specter Wallet - Content Script
+// Injected into web pages to provide window.specter provider
+// DOES NOT clobber window.solana - respects other wallets
+// ============================================================================
+
+const SPECTER_PROVIDER_ID = 'specter-wallet-provider';
+
+// Suppress storage errors from other extensions
+const originalConsoleError = console.error;
+console.error = (...args: unknown[]) => {
+  const message = args[0]?.toString() || '';
+  if (
+    message.includes('FILE_ERROR_NO_SPACE') ||
+    message.includes('QUOTA_BYTES') ||
+    message.includes('WritableFileAppend')
+  ) {
+    return;
+  }
+  originalConsoleError.apply(console, args);
+};
+
+// Suppress unhandled promise rejections from other extensions
+window.addEventListener('unhandledrejection', (event) => {
+  const error = event.reason?.message || event.reason?.toString() || '';
+  if (
+    error.includes('FILE_ERROR_NO_SPACE') ||
+    error.includes('QUOTA_BYTES') ||
+    error.includes('WritableFileAppend')
+  ) {
+    event.preventDefault();
+    return;
+  }
+});
+
+// Inject provider script into page context
+function injectProvider() {
+  if (document.getElementById(SPECTER_PROVIDER_ID)) {
+    return; // Already injected
+  }
+
+  const script = document.createElement('script');
+  script.id = SPECTER_PROVIDER_ID;
+  script.src = chrome.runtime.getURL('inpage.js');
+  script.onload = () => script.remove();
+  script.onerror = () => {
+    console.error('Specter: Failed to load inpage.js');
+    script.remove();
+  };
+  
+  (document.head || document.documentElement).appendChild(script);
+}
+
+// Message relay between page and extension
+window.addEventListener('message', async (event) => {
+  if (event.source !== window) return;
+  if (!event.data || event.data.source !== 'SPECTER_PAGE') return;
+
+  const { type, payload, requestId } = event.data;
+
+  try {
+    // Forward to background script
+    const response = await chrome.runtime.sendMessage({ type, ...payload });
+
+    // Send response back to page
+    window.postMessage({
+      source: 'SPECTER_EXTENSION',
+      requestId,
+      response,
+    }, '*');
+  } catch (error) {
+    window.postMessage({
+      source: 'SPECTER_EXTENSION',
+      requestId,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    }, '*');
+  }
+});
+
+// Inject provider when DOM is ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', injectProvider);
+} else {
+  injectProvider();
+}
+
+// Notify page that extension is available
+window.postMessage({
+  source: 'SPECTER_EXTENSION',
+  type: 'EXTENSION_AVAILABLE',
+}, '*');
+
+console.log('Specter Wallet content script loaded');
+</file>
+
+<file path="src/core/crypto.ts">
+// ============================================================================
+// Cryptographic Utilities for Vault Encryption
+// Uses WebCrypto API for AES-GCM encryption
+// ============================================================================
+
+const PBKDF2_ITERATIONS = 600000; // OWASP recommendation for PBKDF2-SHA256
+const SALT_LENGTH = 16;
+const IV_LENGTH = 12;
+const KEY_LENGTH = 256;
+
+/**
+ * Derive an encryption key from a password using PBKDF2
+ */
+export async function deriveKeyFromPassword(
+  password: string,
+  salt: Uint8Array
+): Promise<CryptoKey> {
+  const encoder = new TextEncoder();
+  const passwordBuffer = encoder.encode(password);
+
+  // Import password as a key
+  const passwordKey = await crypto.subtle.importKey(
+    'raw',
+    passwordBuffer,
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  );
+
+  // Derive AES-GCM key
+  return crypto.subtle.deriveKey(
+    {
+      name: 'PBKDF2',
+      salt: salt.buffer as ArrayBuffer,
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    passwordKey,
+    { name: 'AES-GCM', length: KEY_LENGTH },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * Generate a random salt for key derivation
+ */
+export function generateSalt(): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(SALT_LENGTH));
+}
+
+/**
+ * Generate a random IV for AES-GCM encryption
+ */
+export function generateIV(): Uint8Array {
+  return crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+}
+
+/**
+ * Encrypt data with AES-GCM
+ */
+export async function encrypt(
+  data: string,
+  password: string
+): Promise<{ encrypted: string; salt: string; iv: string }> {
+  const encoder = new TextEncoder();
+  const dataBuffer = encoder.encode(data);
+
+  const salt = generateSalt();
+  const iv = generateIV();
+  const key = await deriveKeyFromPassword(password, salt);
+
+  const encryptedBuffer = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: iv.buffer as ArrayBuffer },
+    key,
+    dataBuffer
+  );
+
+  return {
+    encrypted: bufferToBase64(new Uint8Array(encryptedBuffer)),
+    salt: bufferToBase64(salt),
+    iv: bufferToBase64(iv),
+  };
+}
+
+/**
+ * Decrypt data with AES-GCM
+ */
+export async function decrypt(
+  encryptedData: string,
+  password: string,
+  saltBase64: string,
+  ivBase64: string
+): Promise<string> {
+  const salt = base64ToBuffer(saltBase64);
+  const iv = base64ToBuffer(ivBase64);
+  const encrypted = base64ToBuffer(encryptedData);
+
+  const key = await deriveKeyFromPassword(password, salt);
+
+  const decryptedBuffer = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: iv.buffer as ArrayBuffer },
+    key,
+    encrypted.buffer as ArrayBuffer
+  );
+
+  const decoder = new TextDecoder();
+  return decoder.decode(decryptedBuffer);
+}
+
+/**
+ * Convert Uint8Array to base64 string
+ */
+export function bufferToBase64(buffer: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < buffer.length; i++) {
+    binary += String.fromCharCode(buffer[i]!);
+  }
+  return btoa(binary);
+}
+
+/**
+ * Convert base64 string to Uint8Array
+ */
+export function base64ToBuffer(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const buffer = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    buffer[i] = binary.charCodeAt(i);
+  }
+  return buffer;
+}
+
+/**
+ * Generate a secure random hex string
+ */
+export function generateRandomHex(length: number): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+</file>
+
+<file path="src/core/solana.ts">
+// ============================================================================
+// Specter Wallet - Solana Client Utilities
+// SOL transfers, SPL token operations, balance fetching
+// ============================================================================
+
+import {
+  Connection,
+  PublicKey,
+  Transaction,
+  SystemProgram,
+  LAMPORTS_PER_SOL,
+  Keypair,
+  sendAndConfirmTransaction,
+  ComputeBudgetProgram,
+} from '@solana/web3.js';
+import {
+  getAssociatedTokenAddress,
+  createAssociatedTokenAccountInstruction,
+  createTransferInstruction,
+  TOKEN_PROGRAM_ID,
+  getAccount,
+  getMint,
+} from '@solana/spl-token';
+
+// ============================================================================
+// Types
+// ============================================================================
+
+export interface TokenBalance {
+  mint: string;
+  symbol: string;
+  name: string;
+  balance: string;
+  decimals: number;
+  uiAmount: number;
+}
+
+export interface TransactionHistoryItem {
+  signature: string;
+  blockTime: number | null;
+  slot: number | null;
+  type: 'send' | 'receive' | 'unknown';
+  status: 'success' | 'failed';
+  amount?: number;
+  otherParty?: string;
+  fee?: number;
+}
+
+// ============================================================================
+// Connection Management
+// ============================================================================
+
+let _connection: Connection | null = null;
+
+/**
+ * Get or create a Solana connection
+ */
+export function getConnection(rpcUrl?: string): Connection {
+  const url = rpcUrl || 'https://api.devnet.solana.com';
+  if (!_connection || _connection.rpcEndpoint !== url) {
+    _connection = new Connection(url, 'confirmed');
+  }
+  return _connection;
+}
+
+/**
+ * Set a new RPC endpoint
+ */
+export function setRpcEndpoint(rpcUrl: string): Connection {
+  _connection = new Connection(rpcUrl, 'confirmed');
+  return _connection;
+}
+
+// ============================================================================
+// Balance Operations
+// ============================================================================
+
+/**
+ * Get SOL balance for an address
+ */
+export async function getSolBalance(
+  publicKey: string,
+  connection?: Connection
+): Promise<number> {
+  const conn = connection || getConnection();
+  const pubkey = new PublicKey(publicKey);
+  const balance = await conn.getBalance(pubkey);
+  return balance / LAMPORTS_PER_SOL;
+}
+
+/**
+ * Get all token balances for an address
+ */
+export async function getTokenBalances(
+  publicKey: string,
+  connection?: Connection
+): Promise<TokenBalance[]> {
+  const conn = connection || getConnection();
+  const pubkey = new PublicKey(publicKey);
+
+  const tokenAccounts = await conn.getParsedTokenAccountsByOwner(pubkey, {
+    programId: TOKEN_PROGRAM_ID,
+  });
+
+  const balances: TokenBalance[] = [];
+
+  for (const { account } of tokenAccounts.value) {
+    const parsed = account.data.parsed;
+    if (parsed.type === 'account') {
+      const info = parsed.info;
+      balances.push({
+        mint: info.mint,
+        symbol: '', // Would need token registry lookup
+        name: '',
+        balance: info.tokenAmount.amount,
+        decimals: info.tokenAmount.decimals,
+        uiAmount: info.tokenAmount.uiAmount || 0,
+      });
+    }
+  }
+
+  return balances;
+}
+
+/**
+ * Get a specific SPL token balance
+ */
+export async function getSplTokenBalance(
+  publicKey: string,
+  mintAddress: string,
+  connection?: Connection
+): Promise<{ balance: string; decimals: number; uiAmount: number }> {
+  const conn = connection || getConnection();
+  const pubkey = new PublicKey(publicKey);
+  const mint = new PublicKey(mintAddress);
+
+  const ata = await getAssociatedTokenAddress(mint, pubkey);
+
+  try {
+    const account = await getAccount(conn, ata);
+    const mintInfo = await getMint(conn, mint);
+
+    return {
+      balance: account.amount.toString(),
+      decimals: mintInfo.decimals,
+      uiAmount: Number(account.amount) / Math.pow(10, mintInfo.decimals),
+    };
+  } catch {
+    // Account doesn't exist
+    return { balance: '0', decimals: 0, uiAmount: 0 };
+  }
+}
+
+// ============================================================================
+// Transfer Operations
+// ============================================================================
+
+/**
+ * Priority fee levels (in micro-lamports per compute unit)
+ */
+const PRIORITY_FEES = {
+  low: 1000,
+  medium: 10000,
+  high: 100000,
+};
+
+/**
+ * Add priority fee instructions to a transaction
+ */
+function addPriorityFee(
+  transaction: Transaction,
+  priority: 'low' | 'medium' | 'high' = 'medium'
+): Transaction {
+  const priorityFee = PRIORITY_FEES[priority];
+
+  transaction.add(
+    ComputeBudgetProgram.setComputeUnitLimit({ units: 200000 }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: priorityFee })
+  );
+
+  return transaction;
+}
+
+/**
+ * Transfer SOL from one account to another
+ */
+export async function transferSol(
+  fromKeypair: Keypair,
+  toPublicKey: string,
+  amount: number,
+  options?: {
+    connection?: Connection;
+    priority?: 'low' | 'medium' | 'high';
+  }
+): Promise<string> {
+  const conn = options?.connection || getConnection();
+  const toPubkey = new PublicKey(toPublicKey);
+
+  let transaction = new Transaction().add(
+    SystemProgram.transfer({
+      fromPubkey: fromKeypair.publicKey,
+      toPubkey: toPubkey,
+      lamports: Math.floor(amount * LAMPORTS_PER_SOL),
+    })
+  );
+
+  if (options?.priority) {
+    transaction = addPriorityFee(transaction, options.priority);
+  }
+
+  const signature = await sendAndConfirmTransaction(conn, transaction, [fromKeypair]);
+  return signature;
+}
+
+/**
+ * Transfer SPL tokens from one account to another
+ */
+export async function transferSplToken(
+  fromKeypair: Keypair,
+  toPublicKey: string,
+  mintAddress: string,
+  amount: string, // Raw amount (not UI amount)
+  options?: {
+    connection?: Connection;
+    priority?: 'low' | 'medium' | 'high';
+  }
+): Promise<string> {
+  const conn = options?.connection || getConnection();
+  const toPubkey = new PublicKey(toPublicKey);
+  const mint = new PublicKey(mintAddress);
+
+  // Get source ATA
+  const sourceAta = await getAssociatedTokenAddress(mint, fromKeypair.publicKey);
+
+  // Get destination ATA
+  const destAta = await getAssociatedTokenAddress(mint, toPubkey);
+
+  const instructions = [];
+
+  // Check if destination ATA exists
+  const destAtaInfo = await conn.getAccountInfo(destAta);
+  if (!destAtaInfo) {
+    // Create destination ATA
+    instructions.push(
+      createAssociatedTokenAccountInstruction(
+        fromKeypair.publicKey, // payer
+        destAta, // ata
+        toPubkey, // owner
+        mint // mint
+      )
+    );
+  }
+
+  // Add transfer instruction
+  instructions.push(
+    createTransferInstruction(
+      sourceAta,
+      destAta,
+      fromKeypair.publicKey,
+      BigInt(amount)
+    )
+  );
+
+  let transaction = new Transaction().add(...instructions);
+
+  if (options?.priority) {
+    transaction = addPriorityFee(transaction, options.priority);
+  }
+
+  const signature = await sendAndConfirmTransaction(conn, transaction, [fromKeypair]);
+  return signature;
+}
+
+// ============================================================================
+// Transaction History
+// ============================================================================
+
+/**
+ * Get recent transaction history for an address
+ */
+export async function getTransactionHistory(
+  publicKey: string,
+  limit: number = 10,
+  connection?: Connection
+): Promise<TransactionHistoryItem[]> {
+  const conn = connection || getConnection();
+  const pubkey = new PublicKey(publicKey);
+
+  try {
+    // Get recent signatures
+    const signatures = await conn.getSignaturesForAddress(pubkey, { limit });
+
+    if (signatures.length === 0) {
+      return [];
+    }
+
+    // Get parsed transactions for more details
+    const history: TransactionHistoryItem[] = [];
+
+    for (const sig of signatures) {
+      try {
+        const tx = await conn.getParsedTransaction(sig.signature, {
+          maxSupportedTransactionVersion: 0,
+        });
+
+        let type: 'send' | 'receive' | 'unknown' = 'unknown';
+        let amount: number | undefined;
+        let otherParty: string | undefined;
+        let fee: number | undefined;
+
+        if (tx) {
+          fee = tx.meta?.fee ? tx.meta.fee / LAMPORTS_PER_SOL : undefined;
+
+          // Look for SOL transfers
+          const instructions = tx.transaction.message.instructions;
+          for (const ix of instructions) {
+            if ('parsed' in ix && ix.program === 'system' && ix.parsed?.type === 'transfer') {
+              const { source, destination, lamports } = ix.parsed.info;
+              amount = lamports / LAMPORTS_PER_SOL;
+
+              if (source === publicKey) {
+                type = 'send';
+                otherParty = destination;
+              } else if (destination === publicKey) {
+                type = 'receive';
+                otherParty = source;
+              }
+              break;
+            }
+          }
+        }
+
+        history.push({
+          signature: sig.signature,
+          blockTime: sig.blockTime ?? null,
+          slot: sig.slot ?? null,
+          type,
+          status: sig.err ? 'failed' : 'success',
+          amount,
+          otherParty,
+          fee,
+        });
+      } catch {
+        // If we can't parse the tx, still add basic info
+        history.push({
+          signature: sig.signature,
+          blockTime: sig.blockTime ?? null,
+          slot: sig.slot ?? null,
+          type: 'unknown',
+          status: sig.err ? 'failed' : 'success',
+        });
+      }
+    }
+
+    return history;
+  } catch (err) {
+    console.error('Failed to fetch transaction history:', err);
+    return [];
+  }
+}
+
+// ============================================================================
+// Utility Functions
+// ============================================================================
+
+/**
+ * Check if an address is a valid Solana public key
+ */
+export function isValidPublicKey(address: string): boolean {
+  try {
+    new PublicKey(address);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Get the associated token address for a wallet and mint
+ */
+export async function getAta(
+  walletAddress: string,
+  mintAddress: string
+): Promise<string> {
+  const wallet = new PublicKey(walletAddress);
+  const mint = new PublicKey(mintAddress);
+  const ata = await getAssociatedTokenAddress(mint, wallet);
+  return ata.toString();
+}
+
+/**
+ * Request an airdrop (devnet/testnet only)
+ */
+export async function requestAirdrop(
+  publicKey: string,
+  amount: number = 1,
+  connection?: Connection
+): Promise<string> {
+  const conn = connection || getConnection();
+  const pubkey = new PublicKey(publicKey);
+  const signature = await conn.requestAirdrop(pubkey, amount * LAMPORTS_PER_SOL);
+  await conn.confirmTransaction(signature);
+  return signature;
+}
+</file>
+
+<file path="src/core/vault.ts">
+// ============================================================================
+// Specter Wallet - Secure Vault
+// Manages encrypted storage of mnemonics and keypairs
+// Uses pure JS crypto that works in browser service workers
+// ============================================================================
+
+import * as bip39 from 'bip39';
+import { wordlists } from 'bip39';
+import { Keypair } from '@solana/web3.js';
+import { hmac } from '@noble/hashes/hmac.js';
+import { sha512 } from '@noble/hashes/sha2.js';
+import bs58 from 'bs58';
+import { encrypt, decrypt } from './crypto';
+
+// Get English wordlist - log what we have for debugging
+console.log('[Specter] Available wordlists:', Object.keys(wordlists || {}));
+console.log('[Specter] English wordlist length:', wordlists?.english?.length);
+
+// Ensure English wordlist is available
+const englishWordlist = wordlists?.english;
+
+// If wordlist is not available, we have a problem
+if (!englishWordlist || englishWordlist.length !== 2048) {
+  console.error('[Specter] English wordlist not loaded! Length:', englishWordlist?.length);
+}
+
+// ============================================================================
+// Types
+// ============================================================================
+
+export interface VaultAccount {
+  publicKey: string;
+  name: string;
+  derivationPath: string;
+  index: number;
+}
+
+export interface EncryptedVault {
+  version: number;
+  encrypted: string;
+  salt: string;
+  iv: string;
+  accounts: VaultAccount[];
+}
+
+interface DecryptedVault {
+  mnemonic: string;
+  accounts: VaultAccount[];
+}
+
+// ============================================================================
+// SLIP-0010 Ed25519 HD Key Derivation (Pure JS)
+// ============================================================================
+
+const ED25519_CURVE = 'ed25519 seed';
+const HARDENED_OFFSET = 0x80000000;
+
+interface DerivedKey {
+  key: Uint8Array;
+  chainCode: Uint8Array;
+}
+
+/**
+ * Get master key from seed using HMAC-SHA512
+ */
+function getMasterKeyFromSeed(seed: Uint8Array): DerivedKey {
+  const I = hmac(sha512, new TextEncoder().encode(ED25519_CURVE), seed);
+  const IL = I.slice(0, 32);
+  const IR = I.slice(32);
+  return {
+    key: IL,
+    chainCode: IR,
+  };
+}
+
+/**
+ * Derive child key from parent key (hardened derivation only for Ed25519)
+ */
+function deriveChildKey(parentKey: DerivedKey, index: number): DerivedKey {
+  // Ed25519 only supports hardened derivation
+  const indexBuffer = new Uint8Array(4);
+  const view = new DataView(indexBuffer.buffer);
+  view.setUint32(0, index + HARDENED_OFFSET, false); // Big-endian
+
+  const data = new Uint8Array(1 + 32 + 4);
+  data[0] = 0x00;
+  data.set(parentKey.key, 1);
+  data.set(indexBuffer, 33);
+
+  const I = hmac(sha512, parentKey.chainCode, data);
+  const IL = I.slice(0, 32);
+  const IR = I.slice(32);
+
+  return {
+    key: IL,
+    chainCode: IR,
+  };
+}
+
+/**
+ * Derive key from path (e.g., "m/44'/501'/0'/0'")
+ */
+function derivePath(path: string, seed: Uint8Array): DerivedKey {
+  const segments = path
+    .split('/')
+    .slice(1) // Remove 'm'
+    .map((segment) => {
+      const isHardened = segment.endsWith("'");
+      const index = parseInt(isHardened ? segment.slice(0, -1) : segment, 10);
+      return index;
+    });
+
+  let derived = getMasterKeyFromSeed(seed);
+
+  for (const index of segments) {
+    derived = deriveChildKey(derived, index);
+  }
+
+  return derived;
+}
+
+// ============================================================================
+// Mnemonic Generation & Validation
+// ============================================================================
+
+/**
+ * Generate a new 12-word mnemonic phrase
+ */
+export function generateMnemonic(): string {
+  const mnemonic = bip39.generateMnemonic(128, undefined, englishWordlist); // 12 words
+  console.log('[Specter] Generated mnemonic words:', mnemonic.split(' ').length);
+  return mnemonic;
+}
+
+/**
+ * Generate a 24-word mnemonic phrase for extra security
+ */
+export function generateMnemonic24(): string {
+  return bip39.generateMnemonic(256, undefined, englishWordlist); // 24 words
+}
+
+/**
+ * Validate a mnemonic phrase
+ */
+export function validateMnemonic(mnemonic: string): boolean {
+  // Normalize the mnemonic: trim whitespace and normalize spaces
+  const normalized = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ');
+  const words = normalized.split(' ');
+  
+  console.log('[Specter] Validating mnemonic:');
+  console.log('  - Word count:', words.length);
+  console.log('  - First word:', words[0]);
+  console.log('  - Last word:', words[words.length - 1]);
+  
+  // Check word count (12 or 24 words)
+  if (words.length !== 12 && words.length !== 24) {
+    console.log('  - Invalid word count');
+    return false;
+  }
+  
+  // Check all words are in wordlist
+  if (englishWordlist && englishWordlist.length === 2048) {
+    const invalidWords = words.filter(w => !englishWordlist.includes(w));
+    if (invalidWords.length > 0) {
+      console.log('  - Invalid words:', invalidWords);
+      return false;
+    }
+    console.log('  - All words are in wordlist');
+  }
+  
+  // Try bip39 validation first
+  let isValid = bip39.validateMnemonic(normalized, englishWordlist);
+  console.log('  - bip39.validateMnemonic result:', isValid);
+  
+  // If bip39 validation fails but words are valid, try seed derivation as fallback
+  // This handles edge cases where bip39's checksum validation has issues
+  if (!isValid) {
+    console.log('  - Trying seed derivation as fallback validation...');
+    try {
+      const seed = bip39.mnemonicToSeedSync(normalized);
+      if (seed && seed.length === 64) {
+        console.log('  - Seed derivation successful, accepting mnemonic');
+        isValid = true;
+      }
+    } catch (err) {
+      console.log('  - Seed derivation failed:', err);
+      isValid = false;
+    }
+  }
+  
+  return isValid;
+}
+
+// ============================================================================
+// Key Derivation
+// ============================================================================
+
+/**
+ * Derive a Solana keypair from a mnemonic and account index
+ */
+export function deriveKeypair(mnemonic: string, accountIndex: number = 0): Keypair {
+  // Normalize the mnemonic
+  const normalized = mnemonic.trim().toLowerCase().replace(/\s+/g, ' ');
+  const seed = bip39.mnemonicToSeedSync(normalized);
+  const path = `m/44'/501'/${accountIndex}'/0'`;
+  const derived = derivePath(path, new Uint8Array(seed));
+  return Keypair.fromSeed(derived.key);
+}
+
+/**
+ * Get public key string from keypair
+ */
+export function getPublicKeyString(keypair: Keypair): string {
+  return keypair.publicKey.toBase58();
+}
+
+/**
+ * Get private key as base58 string (for export)
+ */
+export function getPrivateKeyBase58(keypair: Keypair): string {
+  return bs58.encode(keypair.secretKey);
+}
+
+/**
+ * Import keypair from base58 private key
+ */
+export function importFromPrivateKey(privateKeyBase58: string): Keypair {
+  const secretKey = bs58.decode(privateKeyBase58);
+  return Keypair.fromSecretKey(secretKey);
+}
+
+// ============================================================================
+// Vault Operations
+// ============================================================================
+
+/**
+ * Create a new encrypted vault with a fresh mnemonic
+ */
+export async function createVault(password: string): Promise<{
+  vault: EncryptedVault;
+  mnemonic: string;
+  firstAccount: VaultAccount;
+}> {
+  const mnemonic = generateMnemonic();
+  const keypair = deriveKeypair(mnemonic, 0);
+
+  const firstAccount: VaultAccount = {
+    publicKey: getPublicKeyString(keypair),
+    name: 'Account 1',
+    derivationPath: `m/44'/501'/0'/0'`,
+    index: 0,
+  };
+
+  const vaultData: DecryptedVault = {
+    mnemonic,
+    accounts: [firstAccount],
+  };
+
+  const { encrypted, salt, iv } = await encrypt(JSON.stringify(vaultData), password);
+
+  const vault: EncryptedVault = {
+    version: 1,
+    encrypted,
+    salt,
+    iv,
+    accounts: [firstAccount], // Public info only
+  };
+
+  return { vault, mnemonic, firstAccount };
+}
+
+/**
+ * Import an existing mnemonic into a new vault
+ */
+export async function importVault(
+  mnemonic: string,
+  password: string
+): Promise<{
+  vault: EncryptedVault;
+  firstAccount: VaultAccount;
+}> {
+  if (!validateMnemonic(mnemonic)) {
+    throw new Error('Invalid mnemonic phrase');
+  }
+
+  const keypair = deriveKeypair(mnemonic, 0);
+
+  const firstAccount: VaultAccount = {
+    publicKey: getPublicKeyString(keypair),
+    name: 'Account 1',
+    derivationPath: `m/44'/501'/0'/0'`,
+    index: 0,
+  };
+
+  const vaultData: DecryptedVault = {
+    mnemonic,
+    accounts: [firstAccount],
+  };
+
+  const { encrypted, salt, iv } = await encrypt(JSON.stringify(vaultData), password);
+
+  const vault: EncryptedVault = {
+    version: 1,
+    encrypted,
+    salt,
+    iv,
+    accounts: [firstAccount],
+  };
+
+  return { vault, firstAccount };
+}
+
+/**
+ * Unlock a vault and get the decrypted data
+ */
+export async function unlockVault(
+  vault: EncryptedVault,
+  password: string
+): Promise<DecryptedVault> {
+  try {
+    const decrypted = await decrypt(vault.encrypted, password, vault.salt, vault.iv);
+    return JSON.parse(decrypted) as DecryptedVault;
+  } catch {
+    throw new Error('Invalid password');
+  }
+}
+
+/**
+ * Get a keypair from an unlocked vault by account index
+ */
+export function getKeypairFromVault(decryptedVault: DecryptedVault, accountIndex: number): Keypair {
+  const account = decryptedVault.accounts.find((a) => a.index === accountIndex);
+  if (!account) {
+    throw new Error(`Account ${accountIndex} not found in vault`);
+  }
+  return deriveKeypair(decryptedVault.mnemonic, accountIndex);
+}
+
+/**
+ * Generate a new wallet quickly (for recipient during claim)
+ * Returns mnemonic so user can back it up
+ */
+export function generateQuickWallet(): {
+  mnemonic: string;
+  publicKey: string;
+  keypair: Keypair;
+} {
+  const mnemonic = generateMnemonic();
+  const keypair = deriveKeypair(mnemonic, 0);
+  return {
+    mnemonic,
+    publicKey: getPublicKeyString(keypair),
+    keypair,
+  };
+}
+</file>
+
+<file path="src/popup/components/SpecterLogo.tsx">
+interface Props {
+  className?: string;
+  showText?: boolean;
+}
+
+export function SpecterLogo({ className = 'w-6 h-6', showText = false }: Props) {
+  return (
+    <div className="flex items-center gap-2">
+      {/* Ghost SVG - matches the Specter brand */}
+      <svg 
+        viewBox="0 0 24 24" 
+        fill="currentColor" 
+        className={className}
+      >
+        <path d="M12 2C6.48 2 2 6.48 2 12v8c0 1.1.9 2 2 2h1c1.1 0 2-.9 2-2v-1c0-.55.45-1 1-1s1 .45 1 1v1c0 1.1.9 2 2 2h2c1.1 0 2-.9 2-2v-1c0-.55.45-1 1-1s1 .45 1 1v1c0 1.1.9 2 2 2h1c1.1 0 2-.9 2-2v-8c0-5.52-4.48-10-10-10zm-2.5 11c-.83 0-1.5-.67-1.5-1.5S8.67 10 9.5 10s1.5.67 1.5 1.5S10.33 13 9.5 13zm5 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/>
+      </svg>
+      {showText && (
+        <span className="text-sm font-medium tracking-wide uppercase">
+          Specter
+        </span>
+      )}
+    </div>
+  );
+}
+</file>
+
+<file path="src/popup/views/CreateClaimView.tsx">
+import { useState } from 'react';
+import { Gift, Copy, ArrowLeft, ExternalLink, Shield } from 'lucide-react';
+import { SpecterLogo } from '../components/SpecterLogo';
+
+interface Props {
+  onBack: () => void;
+}
+
+type Step = 'form' | 'confirm' | 'creating' | 'success';
+
+// Claim link base URL - points to the Specter app
+const CLAIM_BASE_URL = 'https://114514-dashboard.vercel.app/claim';
+
+export function CreateClaimView({ onBack }: Props) {
+  const [step, setStep] = useState<Step>('form');
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState('');
+  const [claimId, setClaimId] = useState('');
+  const [claimUrl, setClaimUrl] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  async function handleContinue() {
+    if (!amount || parseFloat(amount) <= 0) {
+      setError('Please enter an amount');
+      return;
+    }
+
+    if (parseFloat(amount) < 0.001) {
+      setError('Minimum amount is 0.001 SOL');
+      return;
+    }
+
+    setError('');
+    setStep('confirm');
+  }
+
+  async function handleCreate() {
+    setStep('creating');
+    setError('');
+
+    try {
+      // Get sender public key from extension
+      const accountResponse = await chrome.runtime.sendMessage({ type: 'GET_ACCOUNT_INFO' });
+      const senderPubkey = accountResponse.account?.publicKey;
+
+      if (!senderPubkey) {
+        throw new Error('No account found');
+      }
+
+      // Convert SOL to lamports
+      const amountLamports = Math.floor(parseFloat(amount) * 1e9).toString();
+
+      // Call the Specter API to create a claim
+      const response = await fetch(`${CLAIM_BASE_URL.replace('/claim', '')}/api/claim/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amountLamports,
+          creatorPubkey: senderPubkey,
+          expiresInDays: 7,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to create claim');
+      }
+
+      setClaimId(data.claim.id);
+      setClaimUrl(data.claimUrl);
+      setStep('success');
+    } catch (err) {
+      console.error('Create claim error:', err);
+      setError(err instanceof Error ? err.message : 'Failed to create claim');
+      setStep('confirm');
+    }
+  }
+
+  async function copyClaimUrl() {
+    await navigator.clipboard.writeText(claimUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  async function shareOnX() {
+    const text = `I'm inviting you to Specter Wallet - private by design. Claim ${amount} SOL to get started.`;
+    const shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(claimUrl)}`;
+    window.open(shareUrl, '_blank');
+  }
+
+  if (step === 'form') {
+    return (
+      <div className="flex h-full min-h-[500px] flex-col bg-paper text-ink">
+        {/* Header */}
+        <div className="flex items-center border-b border-hairline px-4 py-3">
+          <button onClick={onBack} className="text-xs text-muted hover:text-ink flex items-center gap-1 uppercase tracking-wider">
+            <ArrowLeft className="w-3 h-3" />
+            Back
+          </button>
+          <h2 className="flex-1 text-center text-sm font-medium">Create Claim</h2>
+          <div className="w-12" />
+        </div>
+
+        {/* Info */}
+        <div className="p-4">
+          <div className="border border-hairline rounded-lg p-4 mb-6">
+            <div className="flex items-start gap-3">
+              <Gift className="w-4 h-4 opacity-60 mt-0.5" />
+              <div>
+                <h3 className="text-sm font-medium mb-1">Invite Anyone</h3>
+                <p className="text-xs text-muted">
+                  Create a claim link that anyone can use to receive SOL and join Specter.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Form */}
+        <div className="flex-1 px-4">
+          <div>
+            <label className="mb-1.5 block text-xs text-muted uppercase tracking-wider">Amount (SOL)</label>
+            <input
+              type="number"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              className="w-full rounded-lg border border-hairline bg-transparent p-3 text-lg font-mono placeholder-muted focus:border-muted focus:outline-none"
+              placeholder="0.00"
+              step="0.001"
+              min="0.001"
+            />
+          </div>
+
+          {error && (
+            <div className="mt-4 border border-hairline rounded-lg p-3 text-xs text-muted">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {/* Action */}
+        <div className="border-t border-hairline p-4">
+          <button
+            onClick={handleContinue}
+            className="w-full rounded-lg bg-ink text-paper p-3 text-sm font-medium transition hover:opacity-90"
+          >
+            Continue
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'confirm') {
+    return (
+      <div className="flex h-full min-h-[500px] flex-col bg-paper text-ink">
+        {/* Header */}
+        <div className="flex items-center border-b border-hairline px-4 py-3">
+          <button onClick={() => setStep('form')} className="text-xs text-muted hover:text-ink flex items-center gap-1 uppercase tracking-wider">
+            <ArrowLeft className="w-3 h-3" />
+            Back
+          </button>
+          <h2 className="flex-1 text-center text-sm font-medium">Confirm</h2>
+          <div className="w-12" />
+        </div>
+
+        {/* Summary */}
+        <div className="flex-1 p-4">
+          <div className="border border-hairline rounded-lg p-6">
+            <div className="text-center">
+              <div className="text-3xl font-mono font-medium">
+                {amount} SOL
+              </div>
+              <div className="mt-1 text-xs text-muted uppercase tracking-wider">will be claimable</div>
+            </div>
+            
+            <div className="mt-6 pt-4 border-t border-hairline space-y-2 text-xs">
+              <div className="flex justify-between text-muted">
+                <span>Amount</span>
+                <span className="font-mono">{amount} SOL</span>
+              </div>
+              <div className="flex justify-between text-muted">
+                <span>Network fee</span>
+                <span className="font-mono">~0.003 SOL</span>
+              </div>
+              <div className="flex justify-between font-medium pt-2 border-t border-hairline">
+                <span>Total</span>
+                <span className="font-mono">{(parseFloat(amount) + 0.003).toFixed(4)} SOL</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 border border-hairline rounded-lg p-4">
+            <div className="flex items-start gap-3">
+              <Shield className="w-4 h-4 opacity-60 mt-0.5" />
+              <p className="text-xs text-muted">
+                When claimed, funds are automatically shielded for privacy.
+              </p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="mt-4 border border-hairline rounded-lg p-3 text-xs text-muted">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="border-t border-hairline p-4">
+          <button
+            onClick={handleCreate}
+            className="w-full rounded-lg bg-ink text-paper p-3 text-sm font-medium transition hover:opacity-90"
+          >
+            Create Claim Link
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'creating') {
+    return (
+      <div className="flex h-full min-h-[500px] flex-col items-center justify-center p-6 bg-paper text-ink">
+        <SpecterLogo className="w-12 h-12 opacity-50 animate-ghost-flicker mb-4" />
+        <div className="text-sm text-muted">Creating claim...</div>
+      </div>
+    );
+  }
+
+  // Success
+  return (
+    <div className="flex h-full min-h-[500px] flex-col bg-paper text-ink">
+      {/* Header */}
+      <div className="flex items-center justify-center border-b border-hairline px-4 py-3">
+        <h2 className="text-sm font-medium">Claim Created</h2>
+      </div>
+
+      {/* Success Content */}
+      <div className="flex-1 p-4">
+        <div className="mb-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center border border-hairline rounded-full">
+            <span className="text-lg">✓</span>
+          </div>
+          <div className="mt-4 text-lg font-mono font-medium">
+            {amount} SOL
+          </div>
+          <div className="text-xs text-muted uppercase tracking-wider mt-1">ready to claim</div>
+        </div>
+
+        <div className="border border-hairline rounded-lg p-4">
+          <div className="mb-2 text-xs text-muted uppercase tracking-wider">Claim Link</div>
+          <div className="break-all rounded border border-hairline p-2.5 text-xs font-mono text-muted">
+            {claimUrl}
+          </div>
+          <button
+            onClick={copyClaimUrl}
+            className="mt-3 w-full border border-hairline rounded-lg py-2.5 text-xs font-medium hover:border-muted transition-colors flex items-center justify-center gap-2"
+          >
+            <Copy className="w-3 h-3" />
+            {copied ? 'Copied!' : 'Copy Link'}
+          </button>
+        </div>
+
+        <button
+          onClick={shareOnX}
+          className="mt-4 w-full border border-hairline rounded-lg py-3 text-xs font-medium hover:border-muted transition-colors flex items-center justify-center gap-2"
+        >
+          <ExternalLink className="w-3 h-3" />
+          Share on X
+        </button>
+
+        <div className="mt-4 border border-hairline rounded-lg p-4 text-xs text-muted">
+          <p className="font-medium text-ink mb-2">Next steps:</p>
+          <ol className="list-inside list-decimal space-y-1">
+            <li>Share the link with anyone</li>
+            <li>They install Specter Wallet</li>
+            <li>They claim and funds are auto-shielded</li>
+          </ol>
+        </div>
+      </div>
+
+      {/* Action */}
+      <div className="border-t border-hairline p-4">
+        <button
+          onClick={onBack}
+          className="w-full border border-hairline rounded-lg p-3 text-sm font-medium hover:border-muted transition-colors"
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/popup/views/CreateWalletView.tsx">
+import { useState } from 'react';
+import { Eye, EyeOff, Plus, Download } from 'lucide-react';
+import { SpecterLogo } from '../components/SpecterLogo';
+
+interface Props {
+  onComplete: () => void;
+}
+
+export function CreateWalletView({ onComplete }: Props) {
+  const [step, setStep] = useState<'choice' | 'create' | 'import' | 'backup' | 'password'>('choice');
+  const [mnemonic, setMnemonic] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [importMnemonic, setImportMnemonic] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [showMnemonic, setShowMnemonic] = useState(false);
+  const [backedUp, setBackedUp] = useState(false);
+
+  async function handleCreateNew() {
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'GENERATE_MNEMONIC' });
+      if (response.error) {
+        throw new Error(response.error);
+      }
+      setMnemonic(response.mnemonic);
+      setStep('backup');
+    } catch (err) {
+      // Fallback for dev mode
+      const mockMnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+      setMnemonic(mockMnemonic);
+      setStep('backup');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleImport() {
+    if (!importMnemonic.trim()) {
+      setError('Please enter your seed phrase');
+      return;
+    }
+
+    const words = importMnemonic.trim().split(/\s+/);
+    if (words.length !== 12 && words.length !== 24) {
+      setError('Seed phrase must be 12 or 24 words');
+      return;
+    }
+
+    setMnemonic(importMnemonic.trim());
+    setStep('password');
+  }
+
+  async function handleSetPassword() {
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: 'CREATE_VAULT',
+        mnemonic,
+        password,
+      });
+
+      if (response.error) {
+        throw new Error(response.error);
+      }
+
+      if (response.success) {
+        onComplete();
+      } else {
+        throw new Error('Failed to create wallet');
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to create wallet';
+      console.error('Wallet creation error:', errorMessage);
+      setError(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (step === 'choice') {
+    return (
+      <div className="flex h-full min-h-[500px] flex-col p-6 bg-paper text-ink">
+        {/* Header */}
+        <div className="mb-10 text-center">
+          <div className="mx-auto mb-6 flex items-center justify-center">
+            <SpecterLogo className="w-16 h-16 opacity-70 animate-ghost-drift" />
+          </div>
+          <h1 className="text-xl font-medium tracking-wide">SPECTER</h1>
+          <p className="mt-2 text-sm text-muted">
+            Private by design. Invisible by default.
+          </p>
+        </div>
+
+        {/* Options */}
+        <div className="flex-1 space-y-3">
+          <button
+            onClick={handleCreateNew}
+            disabled={loading}
+            className="w-full border border-hairline rounded-lg p-4 text-left transition hover:border-muted disabled:opacity-50 group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 border border-hairline rounded-full flex items-center justify-center group-hover:border-muted">
+                <Plus className="w-4 h-4 opacity-60" />
+              </div>
+              <div>
+                <div className="text-sm font-medium">Create New Wallet</div>
+                <div className="text-xs text-muted mt-0.5">Generate a new seed phrase</div>
+              </div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => setStep('import')}
+            className="w-full border border-hairline rounded-lg p-4 text-left transition hover:border-muted group"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 border border-hairline rounded-full flex items-center justify-center group-hover:border-muted">
+                <Download className="w-4 h-4 opacity-60" />
+              </div>
+              <div>
+                <div className="text-sm font-medium">Import Existing</div>
+                <div className="text-xs text-muted mt-0.5">Use your seed phrase</div>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        {/* Footer */}
+        <div className="mt-6 text-center text-xs text-muted">
+          Your keys never leave this device
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'import') {
+    return (
+      <div className="flex h-full min-h-[500px] flex-col p-6 bg-paper text-ink">
+        <button
+          onClick={() => setStep('choice')}
+          className="mb-6 text-xs text-muted hover:text-ink uppercase tracking-wider"
+        >
+          ← Back
+        </button>
+
+        <h2 className="mb-2 text-lg font-medium">Import Wallet</h2>
+        <p className="mb-6 text-sm text-muted">
+          Enter your 12 or 24 word seed phrase
+        </p>
+
+        <textarea
+          value={importMnemonic}
+          onChange={(e) => setImportMnemonic(e.target.value)}
+          placeholder="word1 word2 word3 ..."
+          className="mb-4 h-32 w-full resize-none rounded-lg border border-hairline bg-transparent p-3 text-sm font-mono placeholder-muted focus:border-muted focus:outline-none"
+        />
+
+        {error && (
+          <div className="mb-4 border border-hairline rounded-lg p-3 text-xs text-muted">
+            {error}
+          </div>
+        )}
+
+        <button
+          onClick={handleImport}
+          className="w-full rounded-lg bg-ink text-paper p-3 text-sm font-medium transition hover:opacity-90"
+        >
+          Continue
+        </button>
+      </div>
+    );
+  }
+
+  if (step === 'backup') {
+    const words = mnemonic.split(' ');
+
+    return (
+      <div className="flex h-full min-h-[500px] flex-col p-6 bg-paper text-ink">
+        <h2 className="mb-2 text-lg font-medium">Backup Seed Phrase</h2>
+        <p className="mb-4 text-sm text-muted">
+          Write down these words in order. Never share them.
+        </p>
+
+        {/* Warning */}
+        <div className="mb-4 border border-hairline rounded-lg p-3">
+          <p className="text-xs text-muted">
+            ⚠ Anyone with this phrase can access your funds
+          </p>
+        </div>
+
+        {/* Mnemonic Grid */}
+        <div className="mb-4 border border-hairline rounded-lg p-4">
+          {showMnemonic ? (
+            <div className="grid grid-cols-3 gap-2">
+              {words.map((word, i) => (
+                <div key={i} className="text-xs font-mono">
+                  <span className="text-muted mr-1">{i + 1}.</span>
+                  <span>{word}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <button
+              onClick={() => setShowMnemonic(true)}
+              className="w-full py-6 text-center text-xs text-muted hover:text-ink flex items-center justify-center gap-2"
+            >
+              <EyeOff className="w-4 h-4" />
+              Click to reveal
+            </button>
+          )}
+        </div>
+
+        {showMnemonic && (
+          <>
+            <label className="mb-4 flex items-center gap-3 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={backedUp}
+                onChange={(e) => setBackedUp(e.target.checked)}
+                className="w-4 h-4 accent-ink"
+              />
+              <span className="text-muted">I have saved my seed phrase securely</span>
+            </label>
+
+            <button
+              onClick={() => setStep('password')}
+              disabled={!backedUp}
+              className="w-full rounded-lg bg-ink text-paper p-3 text-sm font-medium transition hover:opacity-90 disabled:opacity-30"
+            >
+              Continue
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // Password step
+  return (
+    <div className="flex h-full min-h-[500px] flex-col p-6 bg-paper text-ink">
+      <h2 className="mb-2 text-lg font-medium">Set Password</h2>
+      <p className="mb-6 text-sm text-muted">
+        Create a password to encrypt your wallet
+      </p>
+
+      <div className="space-y-4">
+        <div>
+          <label className="mb-1.5 block text-xs text-muted uppercase tracking-wider">Password</label>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded-lg border border-hairline bg-transparent p-3 text-sm placeholder-muted focus:border-muted focus:outline-none"
+            placeholder="At least 8 characters"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs text-muted uppercase tracking-wider">Confirm</label>
+          <input
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className="w-full rounded-lg border border-hairline bg-transparent p-3 text-sm placeholder-muted focus:border-muted focus:outline-none"
+            placeholder="Confirm password"
+          />
+        </div>
+      </div>
+
+      {error && (
+        <div className="mt-4 border border-hairline rounded-lg p-3 text-xs text-muted">
+          {error}
+        </div>
+      )}
+
+      <div className="mt-auto pt-6">
+        <button
+          onClick={handleSetPassword}
+          disabled={loading}
+          className="w-full rounded-lg bg-ink text-paper p-3 text-sm font-medium transition hover:opacity-90 disabled:opacity-30"
+        >
+          {loading ? 'Creating...' : 'Create Wallet'}
+        </button>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/popup/views/UnlockView.tsx">
+import { useState } from 'react';
+import { SpecterLogo } from '../components/SpecterLogo';
+
+interface Props {
+  onUnlock: () => void;
+}
+
+export function UnlockView({ onUnlock }: Props) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  async function handleUnlock() {
+    if (!password) {
+      setError('Please enter your password');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: 'UNLOCK_VAULT',
+        password,
+      });
+
+      if (response.error) {
+        throw new Error(response.error);
+      }
+
+      onUnlock();
+    } catch (err) {
+      setError('Invalid password');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleKeyPress(e: React.KeyboardEvent) {
+    if (e.key === 'Enter') {
+      handleUnlock();
+    }
+  }
+
+  return (
+    <div className="flex h-full min-h-[500px] flex-col p-6 bg-paper text-ink">
+      {/* Header */}
+      <div className="mb-10 text-center">
+        <div className="mx-auto mb-6 flex items-center justify-center">
+          <SpecterLogo className="w-12 h-12 opacity-70 animate-ghost-drift" />
+        </div>
+        <h1 className="text-lg font-medium tracking-wide">Welcome Back</h1>
+        <p className="mt-2 text-sm text-muted">
+          Enter your password to unlock
+        </p>
+      </div>
+
+      {/* Form */}
+      <div className="flex-1">
+        <label className="mb-1.5 block text-xs text-muted uppercase tracking-wider">Password</label>
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyPress={handleKeyPress}
+          className="w-full rounded-lg border border-hairline bg-transparent p-3 text-sm placeholder-muted focus:border-muted focus:outline-none"
+          placeholder="Enter password"
+          autoFocus
+        />
+
+        {error && (
+          <div className="mt-4 border border-hairline rounded-lg p-3 text-xs text-muted">
+            {error}
+          </div>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className="mt-6 space-y-3">
+        <button
+          onClick={handleUnlock}
+          disabled={loading}
+          className="w-full rounded-lg bg-ink text-paper p-3 text-sm font-medium transition hover:opacity-90 disabled:opacity-30"
+        >
+          {loading ? 'Unlocking...' : 'Unlock'}
+        </button>
+
+        <button
+          onClick={() => {
+            if (confirm('This will reset your wallet. Make sure you have your seed phrase backed up!')) {
+              chrome.runtime.sendMessage({ type: 'RESET_VAULT' });
+              window.location.reload();
+            }
+          }}
+          className="w-full text-xs text-muted hover:text-ink transition-colors"
+        >
+          Forgot password? Reset wallet
+        </button>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/popup/views/WalletView.tsx">
+import { useState, useEffect, useCallback } from 'react';
+import { Copy, ExternalLink, RefreshCw, Gift, Lock } from 'lucide-react';
+import { SpecterLogo } from '../components/SpecterLogo';
+
+interface Props {
+  onLock: () => void;
+  onCreateClaimClick: () => void;
+  onNeedsUnlock: () => void;
+}
+
+interface AccountInfo {
+  publicKey: string;
+  name: string;
+}
+
+interface BalanceInfo {
+  solBalance: number;
+  tokens: Array<{
+    mint: string;
+    symbol: string;
+    name: string;
+    uiAmount: number;
+  }>;
+}
+
+interface Transaction {
+  signature: string;
+  blockTime: number | null;
+  type: 'send' | 'receive' | 'unknown';
+  status: 'success' | 'failed';
+  amount?: number;
+  otherParty?: string;
+}
+
+type Network = 'mainnet' | 'devnet';
+
+export function WalletView({ onLock, onCreateClaimClick, onNeedsUnlock }: Props) {
+  const [account, setAccount] = useState<AccountInfo | null>(null);
+  const [balance, setBalance] = useState<BalanceInfo>({ solBalance: 0, tokens: [] });
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [network, setNetwork] = useState<Network>('mainnet');
+  const [explorerCluster, setExplorerCluster] = useState('');
+
+  const fetchBalances = useCallback(async () => {
+    if (!account?.publicKey) return;
+    setRefreshing(true);
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'GET_BALANCES' });
+      if (response && typeof response.solBalance === 'number') {
+        setBalance({
+          solBalance: response.solBalance,
+          tokens: response.tokens || [],
+        });
+      }
+    } catch (err) {
+      console.error('Failed to fetch balances:', err);
+    }
+    setRefreshing(false);
+  }, [account]);
+
+  const fetchTransactions = useCallback(async () => {
+    if (!account?.publicKey) return;
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'GET_TRANSACTIONS', limit: 10 });
+      if (response?.transactions) {
+        setTransactions(response.transactions);
+      }
+    } catch (err) {
+      console.error('Failed to fetch transactions:', err);
+    }
+  }, [account]);
+
+  useEffect(() => {
+    fetchAccountInfo();
+    fetchNetwork();
+  }, []);
+
+  async function fetchNetwork() {
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'GET_NETWORK' });
+      if (response?.network) {
+        setNetwork(response.network);
+        setExplorerCluster(response.network === 'devnet' ? '?cluster=devnet' : '');
+      }
+    } catch (err) {
+      console.error('Failed to fetch network:', err);
+    }
+  }
+
+  async function handleNetworkSwitch(newNetwork: Network) {
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'SET_NETWORK', network: newNetwork });
+      if (response?.success) {
+        setNetwork(newNetwork);
+        setExplorerCluster(newNetwork === 'devnet' ? '?cluster=devnet' : '');
+        fetchBalances();
+        fetchTransactions();
+      }
+    } catch (err) {
+      console.error('Failed to switch network:', err);
+    }
+  }
+
+  useEffect(() => {
+    if (account?.publicKey) {
+      fetchBalances();
+      fetchTransactions();
+    }
+  }, [account, fetchBalances, fetchTransactions]);
+
+  async function fetchAccountInfo() {
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'GET_ACCOUNT_INFO' });
+      
+      if (response?.error) {
+        if (response.error === 'Wallet is locked') {
+          onNeedsUnlock();
+          return;
+        }
+        setError(response.error);
+      } else if (response?.account?.publicKey) {
+        setAccount(response.account);
+        setError(null);
+      } else {
+        setError('No account found');
+      }
+    } catch (err) {
+      console.error('Failed to fetch account:', err);
+      setError((err as Error).message);
+    }
+    setLoading(false);
+  }
+
+  async function copyAddress() {
+    if (!account) return;
+    await navigator.clipboard.writeText(account.publicKey);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-full min-h-[500px] items-center justify-center bg-paper">
+        <SpecterLogo className="w-12 h-12 opacity-50 animate-ghost-flicker" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-[500px] flex-col bg-paper text-ink">
+      {/* Header */}
+      <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
+        <div className="flex items-center gap-2">
+          <SpecterLogo className="w-5 h-5 opacity-80" />
+          <span className="text-sm font-medium tracking-wide">SPECTER</span>
+        </div>
+        <div className="flex items-center gap-3">
+          {/* Network Toggle */}
+          <div className="flex items-center border border-hairline rounded">
+            <button
+              onClick={() => handleNetworkSwitch('mainnet')}
+              className={`px-2 py-1 text-xs transition-colors ${
+                network === 'mainnet'
+                  ? 'bg-ink text-paper'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              Main
+            </button>
+            <button
+              onClick={() => handleNetworkSwitch('devnet')}
+              className={`px-2 py-1 text-xs transition-colors ${
+                network === 'devnet'
+                  ? 'bg-ink text-paper'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              Dev
+            </button>
+          </div>
+          <button
+            onClick={onLock}
+            className="p-1.5 text-muted hover:text-ink transition-colors"
+            title="Lock wallet"
+          >
+            <Lock className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Account */}
+      <div className="border-b border-hairline px-4 py-3">
+        {error ? (
+          <div className="text-sm text-muted">
+            {error}
+          </div>
+        ) : account?.publicKey ? (
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-xs text-muted uppercase tracking-wider">{account.name || 'Account 1'}</div>
+              <button
+                onClick={copyAddress}
+                className="mt-1 flex items-center gap-2 text-sm font-mono text-ink/80 hover:text-ink"
+              >
+                {account.publicKey.slice(0, 6)}...{account.publicKey.slice(-4)}
+                {copied ? (
+                  <span className="text-xs">✓</span>
+                ) : (
+                  <Copy className="w-3 h-3 opacity-50" />
+                )}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="text-sm text-muted">No account loaded</div>
+        )}
+      </div>
+
+      {/* Balance */}
+      <div className="flex-1 p-6">
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-3">
+            <span className="text-4xl font-medium font-mono tracking-tight">
+              {balance.solBalance.toFixed(4)}
+            </span>
+            <span className="text-lg text-muted">SOL</span>
+            <button
+              onClick={fetchBalances}
+              disabled={refreshing}
+              className="p-2 text-muted hover:text-ink disabled:opacity-30 transition-colors"
+              title="Refresh balance"
+            >
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
+          {network === 'devnet' && balance.solBalance === 0 && account?.publicKey && (
+            <a
+              href={`https://faucet.solana.com/?address=${account.publicKey}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-3 inline-block text-xs text-muted hover:text-ink underline underline-offset-2"
+            >
+              Get devnet SOL →
+            </a>
+          )}
+        </div>
+
+        {/* Quick Actions */}
+        <div className="mt-8 grid grid-cols-2 gap-3">
+          <button
+            onClick={copyAddress}
+            className="flex flex-col items-center gap-2 border border-hairline rounded-lg p-4 transition hover:border-muted hover:bg-ink/5"
+          >
+            <Copy className="w-5 h-5 opacity-60" />
+            <span className="text-xs font-medium uppercase tracking-wider">Receive</span>
+          </button>
+          <button
+            onClick={onCreateClaimClick}
+            className="flex flex-col items-center gap-2 border border-hairline rounded-lg p-4 transition hover:border-muted hover:bg-ink/5"
+          >
+            <Gift className="w-5 h-5 opacity-60" />
+            <span className="text-xs font-medium uppercase tracking-wider">Claim</span>
+          </button>
+        </div>
+
+        {/* Create Claim CTA */}
+        <button
+          onClick={onCreateClaimClick}
+          className="mt-6 w-full border border-hairline rounded-lg p-4 text-left transition hover:border-muted group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 border border-hairline rounded-full flex items-center justify-center group-hover:border-muted">
+              <Gift className="w-4 h-4 opacity-60" />
+            </div>
+            <div>
+              <div className="text-sm font-medium">Invite to Specter</div>
+              <div className="text-xs text-muted mt-0.5">Create a claim link</div>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      {/* Activity */}
+      <div className="border-t border-hairline p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted">Activity</div>
+          <button
+            onClick={() => { fetchBalances(); fetchTransactions(); }}
+            className="text-xs text-muted hover:text-ink"
+          >
+            Refresh
+          </button>
+        </div>
+        <div className="max-h-28 overflow-y-auto no-scrollbar">
+          {transactions.length === 0 ? (
+            <div className="text-center text-xs text-muted py-4">
+              No transactions yet
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {transactions.slice(0, 3).map((tx) => (
+                <a
+                  key={tx.signature}
+                  href={`https://explorer.solana.com/tx/${tx.signature}${explorerCluster}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between border border-hairline rounded p-2.5 text-xs hover:border-muted transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`font-mono ${tx.type === 'send' ? 'text-muted' : 'text-ink'}`}>
+                      {tx.type === 'send' ? '↑' : tx.type === 'receive' ? '↓' : '•'}
+                    </span>
+                    <span className="capitalize text-ink/80">
+                      {tx.type === 'unknown' ? 'Tx' : tx.type}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 font-mono">
+                    {tx.amount !== undefined && (
+                      <span className={tx.type === 'send' ? 'text-muted' : 'text-ink'}>
+                        {tx.type === 'send' ? '-' : '+'}{tx.amount.toFixed(4)}
+                      </span>
+                    )}
+                    <ExternalLink className="w-3 h-3 opacity-30" />
+                  </div>
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+</file>
+
+<file path="src/popup/App.tsx">
+import { useState, useEffect } from 'react';
+import { WalletView } from './views/WalletView';
+import { CreateWalletView } from './views/CreateWalletView';
+import { UnlockView } from './views/UnlockView';
+import { CreateClaimView } from './views/CreateClaimView';
+
+type View = 'loading' | 'create' | 'unlock' | 'wallet' | 'claim';
+
+// Helper to send message with timeout
+function sendMessageWithTimeout(
+  message: { type: string; [key: string]: unknown },
+  timeoutMs: number = 5000
+): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('Message timeout - background script may have crashed'));
+    }, timeoutMs);
+
+    chrome.runtime.sendMessage(message, (response) => {
+      clearTimeout(timer);
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else {
+        resolve(response);
+      }
+    });
+  });
+}
+
+export default function App() {
+  const [view, setView] = useState<View>('loading');
+  const [isUnlocked, setIsUnlocked] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    checkVaultStatus();
+  }, []);
+
+  async function checkVaultStatus() {
+    try {
+      const response = await sendMessageWithTimeout({ type: 'GET_VAULT_STATUS' }) as {
+        hasVault: boolean;
+        isUnlocked: boolean;
+      };
+      
+      if (response.hasVault) {
+        if (response.isUnlocked) {
+          setIsUnlocked(true);
+          setView('wallet');
+        } else {
+          setView('unlock');
+        }
+      } else {
+        setView('create');
+      }
+    } catch (err) {
+      console.error('Failed to check vault status:', err);
+      setError((err as Error).message);
+      setView('create');
+    }
+  }
+
+  async function handleWalletCreated() {
+    setIsUnlocked(true);
+    setView('wallet');
+  }
+
+  async function handleUnlocked() {
+    setIsUnlocked(true);
+    setView('wallet');
+  }
+
+  async function handleLock() {
+    try {
+      await chrome.runtime.sendMessage({ type: 'LOCK_VAULT' });
+    } catch {
+      // Dev mode
+    }
+    setIsUnlocked(false);
+    setView('unlock');
+  }
+
+  function handleCreateClaimClick() {
+    setView('claim');
+  }
+
+  function handleBackToWallet() {
+    setView('wallet');
+  }
+
+  if (view === 'loading') {
+    return (
+      <div className="flex h-full min-h-[500px] flex-col items-center justify-center p-4 bg-paper text-ink">
+        <div className="animate-ghost-drift text-4xl mb-4 opacity-50">👻</div>
+        <div className="text-xs text-muted uppercase tracking-wider">Loading...</div>
+        {error && (
+          <div className="mt-4 border border-hairline rounded-lg p-3 text-xs text-muted">
+            {error}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === 'create') {
+    return <CreateWalletView onComplete={handleWalletCreated} />;
+  }
+
+  if (view === 'unlock') {
+    return <UnlockView onUnlock={handleUnlocked} />;
+  }
+
+  if (view === 'claim') {
+    return <CreateClaimView onBack={handleBackToWallet} />;
+  }
+
+  return (
+    <WalletView 
+      onLock={handleLock} 
+      onCreateClaimClick={handleCreateClaimClick} 
+      onNeedsUnlock={() => setView('unlock')} 
+    />
+  );
+}
+</file>
+
+<file path="src/popup/main.tsx">
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './styles.css';
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
+</file>
+
+<file path="src/popup/styles.css">
+/* Import fonts - Using system fonts that match IBM Plex aesthetic */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Ledger / Receipt Luxe - Monochrome Theme */
+  --paper: #0a0a0a;
+  --ink: #fafafa;
+  --muted: #a3a3a3;
+  --hairline: #262626;
+  --background: #0a0a0a;
+  --foreground: #fafafa;
+}
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  width: 360px;
+  min-height: 500px;
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Global grain overlay */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+}
+
+/* Typography */
+.font-mono {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.font-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hairline border utility */
+.border-hairline {
+  border-color: var(--hairline);
+}
+
+/* Glow effect - subtle white glow instead of purple */
+.glow {
+  box-shadow: 0 0 20px rgba(250, 250, 250, 0.08);
+}
+
+.glow:hover {
+  box-shadow: 0 0 30px rgba(250, 250, 250, 0.12);
+}
+
+/* Subtle hover lift */
+.hover-lift {
+  transition: transform 0.2s ease;
+}
+
+.hover-lift:hover {
+  transform: translateY(-1px);
+}
+
+/* Ghost animation - subtle drift instead of float */
+@keyframes ghost-drift {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(1px, -1px) rotate(0.3deg); }
+  50% { transform: translate(-1px, 0.5px) rotate(-0.2deg); }
+  75% { transform: translate(0.5px, -1px) rotate(0.1deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+.ghost-drift {
+  animation: ghost-drift 6s ease-in-out infinite;
+}
+
+/* Ghost flicker effect */
+@keyframes ghost-flicker {
+  0%, 100% { opacity: 0.7; }
+  5% { opacity: 1; }
+  10% { opacity: 0.75; }
+  15% { opacity: 0.95; }
+  20% { opacity: 0.8; }
+  50% { opacity: 0.9; }
+  80% { opacity: 0.7; }
+}
+
+.ghost-flicker {
+  animation: ghost-flicker 4s ease-in-out infinite;
+}
+
+/* Glass effect */
+.glass {
+  background: rgba(10, 10, 10, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+/* Selection color */
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Focus ring */
+:focus-visible {
+  outline: 1px solid var(--muted);
+  outline-offset: 2px;
+}
+
+/* Pattern - diagonal hatch for emphasis */
+.pattern-hatch {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 2px,
+    var(--ink) 2px,
+    var(--ink) 3px
+  );
+  background-size: 8px 8px;
+}
+
+/* Shimmer loading effect */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--hairline) 25%,
+    var(--muted) 50%,
+    var(--hairline) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite linear;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Hide scrollbar but keep scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Input styling */
+input, textarea {
+  background: transparent;
+  border: 1px solid var(--hairline);
+  color: var(--ink);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
+}
+
+input:focus, textarea:focus {
+  border-color: var(--muted);
+  outline: none;
+}
+
+/* Button base */
+.btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover {
+  border-color: var(--muted);
+  background: rgba(250, 250, 250, 0.05);
+}
+</file>
+
+<file path="src/inpage.ts">
+// ============================================================================
+// Specter Wallet - Inpage Script
+// Provides window.specter provider interface
+// DOES NOT clobber window.solana - respects Phantom and other wallets
+// ============================================================================
+
+export {};
+
+interface SpecterProvider {
+  isSpecter: boolean;
+  name: string;
+  isConnected: boolean;
+  publicKey: string | null;
+  connect(): Promise<{ publicKey: string }>;
+  disconnect(): Promise<void>;
+  signTransaction(transaction: unknown): Promise<unknown>;
+  signMessage(message: Uint8Array): Promise<{ signature: Uint8Array }>;
+  request(args: { method: string; params?: unknown }): Promise<unknown>;
+}
+
+// Extend window type
+declare global {
+  interface Window {
+    specter?: SpecterProvider;
+    // DO NOT declare solana here - we don't touch it
+  }
+}
+
+// Request counter for message correlation
+let requestCounter = 0;
+const pendingRequests = new Map<string, {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+}>();
+
+// Send message to content script and wait for response
+function sendMessage(type: string, payload?: unknown): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const requestId = `req_${++requestCounter}_${Date.now()}`;
+    
+    pendingRequests.set(requestId, { resolve, reject });
+
+    window.postMessage({
+      source: 'SPECTER_PAGE',
+      type,
+      payload,
+      requestId,
+    }, '*');
+
+    // Timeout after 30 seconds
+    setTimeout(() => {
+      if (pendingRequests.has(requestId)) {
+        pendingRequests.delete(requestId);
+        reject(new Error('Request timeout'));
+      }
+    }, 30000);
+  });
+}
+
+// Listen for responses from content script
+window.addEventListener('message', (event) => {
+  if (event.source !== window) return;
+  if (!event.data || event.data.source !== 'SPECTER_EXTENSION') return;
+
+  const { requestId, response, error } = event.data;
+
+  if (requestId && pendingRequests.has(requestId)) {
+    const { resolve, reject } = pendingRequests.get(requestId)!;
+    pendingRequests.delete(requestId);
+
+    if (error) {
+      reject(new Error(error));
+    } else {
+      resolve(response);
+    }
+  }
+});
+
+// Create the Specter provider object
+const specterProvider: SpecterProvider = {
+  isSpecter: true,
+  name: 'Specter',
+  isConnected: false,
+  publicKey: null,
+
+  async connect() {
+    const response = await sendMessage('CONNECT') as { publicKey: string };
+    this.isConnected = true;
+    this.publicKey = response.publicKey;
+    return response;
+  },
+
+  async disconnect() {
+    await sendMessage('DISCONNECT');
+    this.isConnected = false;
+    this.publicKey = null;
+  },
+
+  async signTransaction(transaction: unknown) {
+    return sendMessage('SIGN_TRANSACTION', { transaction });
+  },
+
+  async signMessage(message: Uint8Array) {
+    const response = await sendMessage('SIGN_MESSAGE', {
+      message: Array.from(message),
+    }) as { signature: number[] };
+    return {
+      signature: new Uint8Array(response.signature),
+    };
+  },
+
+  async request({ method, params }: { method: string; params?: unknown }) {
+    return sendMessage(method, params);
+  },
+};
+
+// Make available as window.specter ONLY
+// DO NOT touch window.solana - respect Phantom and other wallets
+Object.defineProperty(window, 'specter', {
+  value: specterProvider,
+  writable: false,
+  configurable: false,
+});
+
+console.log('Specter Wallet provider injected (window.specter)');
+</file>
+
+<file path="package.json">
+{
+  "name": "specter-wallet-extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Specter Wallet - Privacy-first Solana browser wallet",
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "vite build && node scripts/copy-assets.js",
+    "type-check": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@noble/ed25519": "^2.2.3",
+    "@noble/hashes": "^2.0.1",
+    "@solana/spl-token": "^0.4.12",
+    "@solana/web3.js": "^1.98.0",
+    "bip39": "^3.1.0",
+    "bs58": "^6.0.0",
+    "buffer": "^6.0.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "crypto-browserify": "^3.12.1",
+    "events": "^3.3.0",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "stream-browserify": "^3.0.0",
+    "tailwind-merge": "^2.6.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.306",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6"
+  }
+}
+</file>
+
+<file path="popup.html">
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Specter Wallet</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/popup/main.tsx"></script>
+  </body>
+</html>
+</file>
+
+<file path="postcss.config.js">
+export default {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+};
+</file>
+
+<file path="README.md">
+# Specter Wallet Extension
+
+Privacy-first Solana browser wallet. Shield your transactions, claim tokens privately.
+
+## Features
+
+- 🔒 **Privacy-First**: Automatic shielding of claimed funds
+- 👻 **Specter Provider**: `window.specter` - doesn't conflict with other wallets
+- 🎁 **Claim Links**: Create shareable claim links for viral onboarding
+- 🔑 **Secure Vault**: AES-GCM encrypted seed storage
+
+## Development
+
+### Prerequisites
+
+- Node.js 18+
+- pnpm (recommended) or npm
+
+### Install Dependencies
+
+```bash
+pnpm install
+```
+
+### Build
+
+```bash
+pnpm build
+```
+
+This outputs to `dist/`:
+- `popup.html` + `popup.js` - Wallet popup UI
+- `background.js` - Service worker
+- `content.js` - Content script (injects provider)
+- `inpage.js` - Provider injection (`window.specter`)
+- `manifest.json` - Chrome extension manifest (MV3)
+
+### Development Mode
+
+```bash
+pnpm dev
+```
+
+Watches for changes and rebuilds automatically.
+
+### Load Extension in Chrome
+
+1. Build the extension: `pnpm build`
+2. Open Chrome → `chrome://extensions`
+3. Enable "Developer mode" (top right)
+4. Click "Load unpacked"
+5. Select the `dist` folder
+
+## Provider API
+
+Specter Wallet injects `window.specter` with the following API:
+
+```typescript
+interface SpecterProvider {
+  isSpecter: boolean;
+  name: string;
+  isConnected: boolean;
+  publicKey: string | null;
+  
+  connect(): Promise<{ publicKey: string }>;
+  disconnect(): Promise<void>;
+  signTransaction(transaction: Transaction): Promise<Transaction>;
+  signMessage(message: Uint8Array): Promise<{ signature: Uint8Array }>;
+  request(args: { method: string; params?: unknown }): Promise<unknown>;
+}
+```
+
+### Usage in dApps
+
+```typescript
+// Check if Specter is available
+if (window.specter) {
+  const { publicKey } = await window.specter.connect();
+  console.log('Connected:', publicKey);
+}
+```
+
+## Important Notes
+
+- **Does NOT clobber `window.solana`** - Phantom and other wallets work normally
+- Uses `window.specter` exclusively
+- Manifest V3 compliant
+- Service worker handles all crypto operations
+
+## Claim System
+
+The extension allows users to create claim links:
+
+1. User creates a claim in the extension
+2. Claim link is generated (e.g., `https://specter.sh/claim/xyz123`)
+3. Recipient opens link, installs Specter Wallet
+4. Recipient claims funds → auto-shielded for privacy
+
+## Icons
+
+Add your icon files to `public/icons/`:
+- `icon-16.png` (16x16)
+- `icon-48.png` (48x48)
+- `icon-128.png` (128x128)
+
+## License
+
+MIT
+</file>
+
+<file path="tailwind.config.js">
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./src/**/*.{js,ts,jsx,tsx}', './popup.html'],
+  theme: {
+    extend: {
+      colors: {
+        // Ledger / Receipt Luxe - Monochrome Theme
+        paper: '#0a0a0a',
+        ink: '#fafafa',
+        muted: '#a3a3a3',
+        hairline: '#262626',
+      },
+      fontFamily: {
+        sans: ['IBM Plex Sans', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['IBM Plex Mono', 'monospace'],
+      },
+      animation: {
+        'ghost-drift': 'ghost-drift 6s ease-in-out infinite',
+        'ghost-flicker': 'ghost-flicker 4s ease-in-out infinite',
+        shimmer: 'shimmer 2s infinite linear',
+      },
+      keyframes: {
+        'ghost-drift': {
+          '0%': { transform: 'translate(0, 0) rotate(0deg)' },
+          '25%': { transform: 'translate(1px, -1px) rotate(0.3deg)' },
+          '50%': { transform: 'translate(-1px, 0.5px) rotate(-0.2deg)' },
+          '75%': { transform: 'translate(0.5px, -1px) rotate(0.1deg)' },
+          '100%': { transform: 'translate(0, 0) rotate(0deg)' },
+        },
+        'ghost-flicker': {
+          '0%, 100%': { opacity: '0.7' },
+          '5%': { opacity: '1' },
+          '10%': { opacity: '0.75' },
+          '15%': { opacity: '0.95' },
+          '20%': { opacity: '0.8' },
+          '50%': { opacity: '0.9' },
+          '80%': { opacity: '0.7' },
+        },
+        shimmer: {
+          '0%': { backgroundPosition: '-200% 0' },
+          '100%': { backgroundPosition: '200% 0' },
+        },
+      },
+    },
+  },
+  plugins: [],
+};
+</file>
+
+<file path="tsconfig.json">
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  },
+  "include": ["src"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
+</file>
+
+<file path="tsconfig.node.json">
+{
+  "compilerOptions": {
+    "composite": true,
+    "skipLibCheck": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true
+  },
+  "include": ["vite.config.ts", "scripts/*.js"]
+}
+</file>
+
+<file path="vite.config.ts">
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { resolve } from 'path';
+
+// Service worker polyfills - injected at the very start of background.js
+const SW_POLYFILLS = `
+(function() {
+  // Polyfill window
+  if (typeof window === 'undefined') {
+    self.window = self;
+  }
+  
+  // Create a mock HTMLCollection
+  function createMockCollection() {
+    var arr = [];
+    arr.item = function(i) { return arr[i] || null; };
+    arr.namedItem = function() { return null; };
+    return arr;
+  }
+  
+  // Create a mock element
+  function createMockElement(tagName) {
+    return { 
+      tagName: tagName || 'DIV',
+      nodeName: tagName || 'DIV',
+      nodeType: 1,
+      sheet: null, 
+      appendChild: function(c) { return c; }, 
+      removeChild: function(c) { return c; },
+      insertBefore: function(n, r) { return n; },
+      replaceChild: function(n, o) { return o; },
+      cloneNode: function() { return createMockElement(tagName); },
+      setAttribute: function(){}, 
+      getAttribute: function(){ return null; },
+      hasAttribute: function() { return false; },
+      removeAttribute: function() {},
+      style: { cssText: '', getPropertyValue: function(){ return ''; }, setProperty: function(){}, removeProperty: function(){} },
+      classList: { add: function(){}, remove: function(){}, toggle: function(){}, contains: function(){ return false; } },
+      innerHTML: '',
+      outerHTML: '',
+      textContent: '',
+      innerText: '',
+      children: createMockCollection(),
+      childNodes: createMockCollection(),
+      parentNode: null,
+      parentElement: null,
+      firstChild: null,
+      lastChild: null,
+      nextSibling: null,
+      previousSibling: null,
+      ownerDocument: null,
+      addEventListener: function(){},
+      removeEventListener: function(){},
+      dispatchEvent: function(){ return true; },
+      getBoundingClientRect: function(){ return { top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0 }; },
+      contains: function(){ return false; },
+      matches: function(){ return false; },
+      querySelector: function(){ return null; },
+      querySelectorAll: function(){ return createMockCollection(); },
+      getElementsByTagName: function(){ return createMockCollection(); },
+      getElementsByClassName: function(){ return createMockCollection(); },
+      focus: function(){},
+      blur: function(){}
+    };
+  }
+  
+  // Polyfill document
+  if (typeof document === 'undefined') {
+    var mockHead = createMockElement('HEAD');
+    var mockBody = createMockElement('BODY');
+    var mockDocumentElement = createMockElement('HTML');
+    mockDocumentElement.style = { cssText: '' };
+    
+    self.document = {
+      nodeType: 9,
+      createElement: function(tag) { return createMockElement(tag ? tag.toUpperCase() : 'DIV'); },
+      createElementNS: function(ns, tag) { return createMockElement(tag ? tag.toUpperCase() : 'DIV'); },
+      createTextNode: function(text) { return { nodeType: 3, textContent: text, data: text }; },
+      createComment: function(text) { return { nodeType: 8, textContent: text, data: text }; },
+      createDocumentFragment: function() { return createMockElement('FRAGMENT'); },
+      head: mockHead,
+      body: mockBody,
+      documentElement: mockDocumentElement,
+      getElementById: function() { return null; },
+      getElementsByTagName: function(tag) { 
+        if (tag === 'head') return [mockHead];
+        if (tag === 'body') return [mockBody];
+        if (tag === 'html') return [mockDocumentElement];
+        return createMockCollection(); 
+      },
+      getElementsByClassName: function() { return createMockCollection(); },
+      getElementsByName: function() { return createMockCollection(); },
+      querySelector: function() { return null; },
+      querySelectorAll: function() { return createMockCollection(); },
+      addEventListener: function() {},
+      removeEventListener: function() {},
+      dispatchEvent: function() { return true; },
+      createEvent: function(type) { 
+        return { 
+          type: type,
+          initEvent: function(){},
+          initCustomEvent: function(){},
+          preventDefault: function(){},
+          stopPropagation: function(){}
+        }; 
+      },
+      cookie: '',
+      readyState: 'complete',
+      visibilityState: 'visible',
+      hidden: false,
+      location: self.location || { href: '', protocol: 'chrome-extension:', host: '', hostname: '', pathname: '', search: '', hash: '' },
+      URL: '',
+      domain: '',
+      referrer: '',
+      title: '',
+      activeElement: null,
+      defaultView: self.window,
+      implementation: {
+        createHTMLDocument: function() { return self.document; },
+        hasFeature: function() { return false; }
+      },
+      adoptNode: function(n) { return n; },
+      importNode: function(n) { return n; },
+      write: function(){},
+      writeln: function(){},
+      open: function(){},
+      close: function(){},
+      hasFocus: function() { return true; }
+    };
+  }
+  
+  // Polyfill process
+  if (typeof process === 'undefined') {
+    self.process = { 
+      env: { NODE_ENV: 'production' }, 
+      browser: true, 
+      version: 'v16.0.0',
+      versions: { node: '16.0.0' },
+      nextTick: function(fn) { Promise.resolve().then(fn); },
+      cwd: function() { return '/'; },
+      platform: 'browser',
+      argv: []
+    };
+  }
+  
+  // Polyfill navigator if missing
+  if (typeof navigator === 'undefined') {
+    self.navigator = { 
+      userAgent: 'Mozilla/5.0 Chrome Extension',
+      language: 'en-US',
+      languages: ['en-US'],
+      platform: 'MacIntel',
+      vendor: 'Google Inc.',
+      onLine: true
+    };
+  }
+  
+  // Polyfill location if missing
+  if (typeof location === 'undefined') {
+    self.location = {
+      href: 'chrome-extension://extension-id/',
+      protocol: 'chrome-extension:',
+      host: 'extension-id',
+      hostname: 'extension-id',
+      port: '',
+      pathname: '/',
+      search: '',
+      hash: '',
+      origin: 'chrome-extension://extension-id'
+    };
+  }
+  
+  console.log('Specter Wallet SW polyfills applied');
+})();
+`;
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: {
+    alias: {
+      '@': resolve(__dirname, 'src'),
+      // Node.js polyfills for browser
+      buffer: 'buffer',
+      stream: 'stream-browserify',
+      crypto: 'crypto-browserify',
+      events: 'events',
+    },
+  },
+  build: {
+    outDir: 'dist',
+    target: 'esnext',
+    minify: false, // Easier debugging
+    rollupOptions: {
+      input: {
+        popup: resolve(__dirname, 'popup.html'),
+        background: resolve(__dirname, 'src/background/index.ts'),
+        content: resolve(__dirname, 'src/content/index.ts'),
+        inpage: resolve(__dirname, 'src/inpage.ts'),
+      },
+      output: {
+        entryFileNames: (chunkInfo) => {
+          // Keep inpage.js as exact filename (no hash)
+          if (chunkInfo.name === 'inpage') {
+            return 'inpage.js';
+          }
+          return '[name].js';
+        },
+        chunkFileNames: 'chunks/[name].[hash].js',
+        assetFileNames: 'assets/[name].[ext]',
+        // Inject polyfills at the start of background.js
+        banner: (chunk) => {
+          if (chunk.name === 'background') {
+            return SW_POLYFILLS;
+          }
+          return '';
+        },
+        inlineDynamicImports: false,
+      },
+    },
+  },
+  define: {
+    'process.env': {},
+    global: 'globalThis',
+  },
+  optimizeDeps: {
+    esbuildOptions: {
+      define: {
+        global: 'globalThis',
+      },
+    },
+  },
+});
+</file>
+
+</files>

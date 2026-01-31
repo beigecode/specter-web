@@ -1,0 +1,27 @@
+{
+  "name": "Specter — Private by design. Invisible by default.",
+  "short_name": "Specter",
+  "description": "Next-generation privacy suite for Solana creators and traders. Break the link between your identity and your actions.",
+  "start_url": "/wizard",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "icons": [
+    {
+      "src": "/specter-white.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    },
+    {
+      "src": "/apple-icon",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

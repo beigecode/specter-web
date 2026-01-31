@@ -1,0 +1,98 @@
+// Specter Wallet - Prisma Schema
+// All tables live under the 'specter' Postgres schema (NOT public)
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  // Use pooled connection for queries (port 6543)
+  url       = env("DATABASE_URL")
+  // Use direct connection for migrations (port 5432) - required for Supabase
+  directUrl = env("DIRECT_URL")
+  schemas   = ["specter"]
+}
+
+// ============================================================================
+// CLAIM SYSTEM
+// Claim-based onboarding for viral growth
+// ============================================================================
+
+/// Status of a claim
+enum ClaimStatus {
+  CREATED   // Claim record created, not yet funded
+  FUNDED    // Claim has been funded with SOL
+  CLAIMED   // Recipient has claimed the funds
+  EXPIRED   // Claim expired without being claimed
+
+  @@schema("specter")
+}
+
+/// A claim represents a pending transfer that can be claimed by anyone with the link
+/// and a verified X (Twitter) account. Requires Specter Wallet to finalize.
+model Claim {
+  id              String       @id @default(cuid())
+  
+  // Funding
+  amountLamports  String       // Stored as string for precision (BigInt)
+  status          ClaimStatus  @default(CREATED)
+  
+  // Timestamps
+  expiresAt       DateTime     // When the claim expires
+  createdAt       DateTime     @default(now())
+  fundedAt        DateTime?    // When funds were deposited
+  claimedAt       DateTime?    // When recipient claimed
+  
+  // Claimant info (filled when claimed)
+  claimantXId     String?      // X (Twitter) user ID
+  claimantPubkey  String?      // Specter wallet public key
+  claimTxSig      String?      // Claim transaction signature
+  
+  // Optional: track the shield transaction
+  shieldTxSig     String?      // Auto-shield transaction signature
+  
+  // Creator/sender info
+  creatorPubkey   String       // Who created this claim
+  
+  // Escrow tracking
+  escrowPubkey    String?      // Escrow wallet public key (if using escrow)
+  fundingTxSig    String?      // Funding transaction signature
+  
+  @@index([status])
+  @@index([creatorPubkey])
+  @@index([claimantXId])
+  @@schema("specter")
+}
+
+// ============================================================================
+// CLAIM VERIFICATION
+// Temporary storage for X verification during claim process
+// ============================================================================
+
+/// Claim verification session - short-lived record for X OAuth flow
+model ClaimVerification {
+  id            String   @id @default(cuid())
+  claimId       String   // Reference to the Claim
+  
+  // X OAuth state
+  oauthState    String   @unique // Random state for OAuth
+  oauthVerifier String?  // Code verifier for PKCE
+  
+  // Verification result (filled after OAuth)
+  xUserId       String?  // X user ID
+  xHandle       String?  // X username/handle
+  
+  // Nonce for signed message verification
+  nonce         String   // Random nonce for signature
+  
+  // Timestamps
+  createdAt     DateTime @default(now())
+  expiresAt     DateTime // Short TTL (e.g., 10 minutes)
+  usedAt        DateTime? // When verification was used
+  
+  @@index([claimId])
+  @@index([oauthState])
+  @@schema("specter")
+}
