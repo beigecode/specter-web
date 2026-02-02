@@ -1,6 +1,8 @@
 # Specter
 
-LIVE DEMO: https://bigspecter.vercel.app/
+LIVE WEB APP: https://bigspecter.vercel.app/
+
+WALLET CHROME EXTENSION: https://chromewebstore.google.com/detail/specter-wallet/mafodfckpfcodcjjiaaedcffkldakjbl (Update 2 Feb)
 
 **Privacy-first Solana toolkit for token launches, viral onboarding, and discreet spending.**
 
