@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
-import { Wallet, Menu, X } from 'lucide-react';
+import { Wallet, Menu, X, Download } from 'lucide-react';
 import { WalletDrawer } from '@/src/components/wallet/WalletDrawer';
 import { useWallet as useWebWallet } from '@/src/lib/wallet/WalletContext';
+
+const CHROME_WEB_STORE_URL = 'https://chromewebstore.google.com/detail/specter-wallet/mafodfckpfcodcjjiaaedcffkldakjbl';
 
 // Specter Logo component
 function SpecterLogo({ size = 24, className = '' }: { size?: number; className?: string }) {
@@ -299,6 +301,16 @@ export default function LandingPage() {
             >
               Docs
             </Link>
+
+            <a
+              href={CHROME_WEB_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-hairline px-3 py-1.5 text-sm text-muted transition-colors hover:bg-hairline/50 hover:text-ink"
+            >
+              <Download className="h-4 w-4" />
+              Install Extension
+            </a>
             
             {/* Launch App Button with Popover */}
             <div className="relative group">
@@ -386,6 +398,24 @@ export default function LandingPage() {
                   <p className="text-sm font-medium">Documentation</p>
                   <p className="text-xs text-muted">Learn how Specter works</p>
                 </Link>
+
+                <a
+                  href={CHROME_WEB_STORE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block rounded-lg border border-hairline p-3 hover:bg-hairline/50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-hairline bg-hairline/20">
+                      <Download className="h-5 w-5 text-muted" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">Install Extension</p>
+                      <p className="text-xs text-muted">Get Specter from the Chrome Web Store</p>
+                    </div>
+                  </div>
+                </a>
                 
                 {/* Launch App */}
                 <Link
@@ -751,7 +781,7 @@ export default function LandingPage() {
             <span className="font-display text-sm">Specter</span>
           </div>
 
-          <div className="flex items-center gap-8 text-sm text-muted">
+          <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-muted">
             <Link href="/docs" className="hover:text-ink transition-colors">
               Docs
             </Link>
@@ -761,8 +791,17 @@ export default function LandingPage() {
             <Link href="/privacy" className="hover:text-ink transition-colors">
               Privacy
             </Link>
+            <a
+              href={CHROME_WEB_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 hover:text-ink transition-colors"
+            >
+              <Download className="h-4 w-4" />
+              Chrome Extension
+            </a>
             <a 
-              href="https://x.com" 
+              href="https://x.com/specteronsol" 
               target="_blank" 
               rel="noopener noreferrer"
               className="hover:text-ink transition-colors"

@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowLeft, Shield, Lock, Eye, Server, Key, Smartphone, FileText } from 'lucide-react';
+import { ArrowLeft, Shield, Lock, Eye, Server, Key, Smartphone, FileText, Download } from 'lucide-react';
+
+const CHROME_WEB_STORE_URL = 'https://chromewebstore.google.com/detail/specter-wallet/mafodfckpfcodcjjiaaedcffkldakjbl';
 
 function SpecterLogo({ size = 24, className = '' }: { size?: number; className?: string }) {
   return (
@@ -58,18 +60,29 @@ export default function PrivacyPage() {
     <main className="min-h-screen bg-paper text-ink">
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 border-b border-hairline bg-paper/80 backdrop-blur-sm">
-        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3 group">
             <SpecterLogo size={32} className="opacity-80 group-hover:opacity-100 transition-opacity" />
             <span className="font-display text-lg tracking-wide">Specter</span>
           </Link>
-          <Link 
-            href="/"
-            className="flex items-center gap-2 text-sm text-muted hover:text-ink transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back
-          </Link>
+          <div className="flex items-center gap-3">
+            <a
+              href={CHROME_WEB_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-hairline px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm text-muted transition-colors hover:bg-hairline/50 hover:text-ink"
+            >
+              <Download className="h-4 w-4" />
+              Install
+            </a>
+            <Link 
+              href="/"
+              className="flex items-center gap-2 text-xs sm:text-sm text-muted hover:text-ink transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back
+            </Link>
+          </div>
         </div>
       </nav>
 
@@ -270,11 +283,20 @@ export default function PrivacyPage() {
 
       {/* Footer */}
       <footer className="border-t border-hairline py-8 px-6">
-        <div className="max-w-3xl mx-auto flex items-center justify-between">
+        <div className="max-w-3xl mx-auto flex flex-col items-center gap-4 md:flex-row md:justify-between">
           <Link href="/" className="flex items-center gap-2">
             <SpecterLogo size={20} className="opacity-60" />
             <span className="font-display text-sm">Specter</span>
           </Link>
+          <a
+            href={CHROME_WEB_STORE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-ink"
+          >
+            <Download className="h-4 w-4" />
+            Install Chrome Extension
+          </a>
           <p className="text-xs text-muted font-mono">
             Private by default
           </p>

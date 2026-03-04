@@ -43,6 +43,18 @@ pnpm dev
 
 Watches for changes and rebuilds automatically.
 
+### Configuring The Claim Service URL
+
+The extension can target a custom claim service URL at build time.
+
+Create `specter-wallet-extension/.env.local`:
+
+```env
+VITE_CLAIM_BASE_URL="https://bigspecter.vercel.app/claim"
+```
+
+Then rebuild the extension with `pnpm build`.
+
 ### Load Extension in Chrome
 
 1. Build the extension: `pnpm build`

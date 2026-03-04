@@ -8,14 +8,17 @@ interface Props {
 
 type Step = 'form' | 'confirm' | 'creating' | 'success';
 
-// Claim link base URL - points to the Specter app
-const CLAIM_BASE_URL = 'https://bigspecter.vercel.app/claim';
+const DEFAULT_CLAIM_BASE_URL = 'https://bigspecter.vercel.app/claim';
+const CLAIM_BASE_URL = (import.meta.env.VITE_CLAIM_BASE_URL || DEFAULT_CLAIM_BASE_URL).replace(/\/$/, '');
+const CLAIM_API_BASE_URL = CLAIM_BASE_URL.endsWith('/claim')
+  ? CLAIM_BASE_URL.slice(0, -'/claim'.length)
+  : CLAIM_BASE_URL;
 
 export function CreateClaimView({ onBack }: Props) {
   const [step, setStep] = useState<Step>('form');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
-  const [claimId, setClaimId] = useState('');
+  const [, setClaimId] = useState('');
   const [claimUrl, setClaimUrl] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -51,7 +54,7 @@ export function CreateClaimView({ onBack }: Props) {
       const amountLamports = Math.floor(parseFloat(amount) * 1e9).toString();
 
       // Call the Specter API to create a claim
-      const response = await fetch(`${CLAIM_BASE_URL.replace('/claim', '')}/api/claim/create`, {
+      const response = await fetch(`${CLAIM_API_BASE_URL}/api/claim/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
