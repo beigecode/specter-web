@@ -6,11 +6,11 @@
 
 import { PublicKey } from '@solana/web3.js';
 import type { MocatConfig } from './types';
-import { DEFAULT_PUBLIC_SOLANA_RPC, getServerSolanaRpcUrl } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 // Environment-based configuration
 const CLUSTER = (process.env.NEXT_PUBLIC_SOLANA_CLUSTER || 'mainnet-beta') as MocatConfig['cluster'];
-const RPC_ENDPOINT = getServerSolanaRpcUrl() || DEFAULT_PUBLIC_SOLANA_RPC;
+const RPC_ENDPOINT = typeof window === 'undefined' ? '' : getClientSolanaRpcUrl();
 const JITO_ENDPOINT = process.env.NEXT_PUBLIC_JITO_URL || 'https://ny.mainnet.block-engine.jito.wtf/api/v1/bundles';
 const GAS_WALLET_ADDRESS = process.env.NEXT_PUBLIC_GAS_WALLET_PUBKEY;
 
@@ -118,5 +118,5 @@ export function isMockMode(): boolean {
  * Get RPC connection URL with any necessary auth
  */
 export function getRpcUrl(): string {
-  return config.rpcEndpoint;
+  return getClientSolanaRpcUrl();
 }

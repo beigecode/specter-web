@@ -9,7 +9,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import bs58 from 'bs58';
 import { GhostWriting } from '@/src/components/GhostWriting';
-import { DEFAULT_PUBLIC_SOLANA_RPC } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 // Specter Logo component
 function SpecterLogo({ size = 24 }: { size?: number }) {
@@ -43,6 +43,10 @@ interface RecoveryResult {
   shieldWalletBalance: number;
   privateBalance: number;
   canRecover: boolean;
+}
+
+function createClientConnection(): Connection {
+  return new Connection(getClientSolanaRpcUrl(), 'confirmed');
 }
 
 export default function RecoverPage() {
@@ -131,8 +135,7 @@ export default function RecoverPage() {
     
     // Fetch balances for found wallets
     if (wallets.length > 0) {
-      const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
-      const connection = new Connection(rpcUrl, 'confirmed');
+      const connection = createClientConnection();
       
       const walletsWithBalances = await Promise.all(
         wallets.map(async (wallet) => {
@@ -196,8 +199,7 @@ export default function RecoverPage() {
     setError(null);
     
     try {
-      const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
-      const connection = new Connection(rpcUrl, 'confirmed');
+      const connection = createClientConnection();
       
       // Check on-chain balance of the shield wallet
       const shieldWalletBalance = await connection.getBalance(keypair.publicKey);
@@ -283,8 +285,7 @@ export default function RecoverPage() {
     setSuccess(null);
     
     try {
-      const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
-      const connection = new Connection(rpcUrl, 'confirmed');
+      const connection = createClientConnection();
       
       // Leave some for rent
       const balance = recoveryResult.shieldWalletBalance * LAMPORTS_PER_SOL;
@@ -457,8 +458,7 @@ export default function RecoverPage() {
                         setSuccess(null);
                         try {
                           const keypair = Keypair.fromSecretKey(Uint8Array.from(wallet.secretKey));
-                          const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
-                          const connection = new Connection(rpcUrl, 'confirmed');
+                          const connection = createClientConnection();
                           
                           const balance = await connection.getBalance(keypair.publicKey);
                           const transferAmount = balance - 5000; // Leave 5000 lamports for fee

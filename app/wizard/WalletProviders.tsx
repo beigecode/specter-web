@@ -6,14 +6,14 @@ import {
   WalletProvider 
 } from '@solana/wallet-adapter-react';
 import { WalletModalProvider } from '@solana/wallet-adapter-react-ui';
-import { 
+import {
   PhantomWalletAdapter,
   SolflareWalletAdapter,
   TorusWalletAdapter,
   LedgerWalletAdapter,
   CoinbaseWalletAdapter,
 } from '@solana/wallet-adapter-wallets';
-import { DEFAULT_PUBLIC_SOLANA_RPC } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 // Specter Wallet Adapter
 import { SpecterWalletAdapter } from '@/src/lib/wallet-adapters';
@@ -27,7 +27,7 @@ interface WalletProvidersProps {
 
 export function WalletProviders({ children }: WalletProvidersProps) {
   const endpoint = useMemo(() => {
-    return DEFAULT_PUBLIC_SOLANA_RPC;
+    return getClientSolanaRpcUrl();
   }, []);
 
   // Configure wallets - Specter first for priority, then other wallets

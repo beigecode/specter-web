@@ -20,7 +20,7 @@ import {
   getAccount,
   getMint,
 } from '@solana/spl-token';
-import { DEFAULT_PUBLIC_SOLANA_RPC } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 // ============================================================================
 // Types
@@ -50,13 +50,13 @@ export interface TransactionHistoryItem {
 // Connection Management
 // ============================================================================
 
-const RPC_URL = DEFAULT_PUBLIC_SOLANA_RPC;
-
 let _connection: Connection | null = null;
 
 export function getConnection(): Connection {
-  if (!_connection) {
-    _connection = new Connection(RPC_URL, 'confirmed');
+  const rpcUrl = getClientSolanaRpcUrl();
+
+  if (!_connection || _connection.rpcEndpoint !== rpcUrl) {
+    _connection = new Connection(rpcUrl, 'confirmed');
   }
   return _connection;
 }
