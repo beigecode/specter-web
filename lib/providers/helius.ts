@@ -1,7 +1,8 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import type { Quote, PricePoint, TokenMeta, Holder, Timeframe, DataProvider } from "./types";
+import { getServerSolanaRpcUrl } from "@/src/lib/solana-rpc";
 
-const RPC_URL = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+const RPC_URL = getServerSolanaRpcUrl();
 const TOKEN_MINT = process.env.NEXT_PUBLIC_TOKEN_MINT || "AGdGTQa8iRnSx4fQJehWo4Xwbh1bzTazs55R6Jwupump";
 
 interface DexScreenerPair {

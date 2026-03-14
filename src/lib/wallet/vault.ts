@@ -11,6 +11,7 @@ import { encrypt, decrypt } from './crypto';
 
 const VAULT_STORAGE_KEY = 'specter_web_vault';
 const STARPAY_STORAGE_KEY = 'specter_starpay';
+export const SERVER_MANAGED_STARPAY_KEY = 'server-managed';
 
 // ============================================================================
 // Types
@@ -52,6 +53,13 @@ export interface SavedOrder {
   paymentAmountSol?: number;
   txSignature?: string;
   expiresAt?: string;
+}
+
+function normalizeStarpaySettings(settings?: Partial<StarpaySettings> | null): StarpaySettings {
+  return {
+    apiKey: settings?.apiKey || SERVER_MANAGED_STARPAY_KEY,
+    savedOrders: Array.isArray(settings?.savedOrders) ? settings.savedOrders : [],
+  };
 }
 
 // ============================================================================
@@ -277,22 +285,22 @@ export function getKeypairFromVault(decryptedVault: DecryptedVault, accountIndex
 
 export function getStarpaySettings(): StarpaySettings {
   if (typeof window === 'undefined') {
-    return { apiKey: '', savedOrders: [] };
+    return normalizeStarpaySettings();
   }
   const stored = localStorage.getItem(STARPAY_STORAGE_KEY);
   if (!stored) {
-    return { apiKey: '', savedOrders: [] };
+    return normalizeStarpaySettings();
   }
   try {
-    return JSON.parse(stored);
+    return normalizeStarpaySettings(JSON.parse(stored) as Partial<StarpaySettings>);
   } catch {
-    return { apiKey: '', savedOrders: [] };
+    return normalizeStarpaySettings();
   }
 }
 
 export function saveStarpaySettings(settings: StarpaySettings): void {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(STARPAY_STORAGE_KEY, JSON.stringify(settings));
+  localStorage.setItem(STARPAY_STORAGE_KEY, JSON.stringify(normalizeStarpaySettings(settings)));
 }
 
 export function saveStarpayApiKey(apiKey: string): void {

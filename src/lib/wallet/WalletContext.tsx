@@ -19,6 +19,7 @@ import {
   getKeypairFromVault,
   getStarpaySettings,
   saveStarpayApiKey,
+  SERVER_MANAGED_STARPAY_KEY,
   type VaultAccount,
   type EncryptedVault,
   type StarpaySettings,
@@ -110,7 +111,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
   const [tokens, setTokens] = useState<TokenBalance[]>([]);
   const [transactions, setTransactions] = useState<TransactionHistoryItem[]>([]);
   const [starpaySettings, setStarpaySettings] = useState<StarpaySettings>({
-    apiKey: '',
+    apiKey: SERVER_MANAGED_STARPAY_KEY,
     savedOrders: [],
   });
   

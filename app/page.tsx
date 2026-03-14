@@ -228,27 +228,30 @@ function StepCard({
 }
 
 export default function LandingPage() {
-  const [mounted, setMounted] = useState(false);
   const [walletOpen, setWalletOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { status, solBalance } = useWebWallet();
-  const { scrollYProgress } = useScroll();
-  const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0]);
-  const heroScale = useTransform(scrollYProgress, [0, 0.15], [1, 0.95]);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) return null;
+  const { scrollY } = useScroll();
+  const heroOpacity = useTransform(() => {
+    const pixels = scrollY.get();
+    if (!Number.isFinite(pixels)) return 1;
+    const clamped = Math.min(Math.max(pixels / 300, 0), 1);
+    return 1 - clamped;
+  });
+  const heroScale = useTransform(() => {
+    const pixels = scrollY.get();
+    if (!Number.isFinite(pixels)) return 1;
+    const clamped = Math.min(Math.max(pixels / 300, 0), 1);
+    return 1 - clamped * 0.05;
+  });
 
   return (
     <main className="min-h-screen bg-paper text-ink">
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 border-b border-hairline bg-paper/80 backdrop-blur-sm">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 sm:gap-3 group">
-            <SpecterLogo size={36} className="opacity-80 group-hover:opacity-100 transition-opacity sm:w-11 sm:h-11" />
+          <Link href="/" className="flex items-center gap-1.5 sm:gap-2.5 group">
+            <SpecterLogo size={56} className="h-14 w-14 opacity-85 group-hover:opacity-100 transition-opacity sm:h-16 sm:w-16" />
             <span className="font-display text-xl sm:text-2xl tracking-wide">Specter</span>
           </Link>
           

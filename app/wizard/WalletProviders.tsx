@@ -13,7 +13,7 @@ import {
   LedgerWalletAdapter,
   CoinbaseWalletAdapter,
 } from '@solana/wallet-adapter-wallets';
-import { clusterApiUrl } from '@solana/web3.js';
+import { DEFAULT_PUBLIC_SOLANA_RPC } from '@/src/lib/solana-rpc';
 
 // Specter Wallet Adapter
 import { SpecterWalletAdapter } from '@/src/lib/wallet-adapters';
@@ -26,9 +26,8 @@ interface WalletProvidersProps {
 }
 
 export function WalletProviders({ children }: WalletProvidersProps) {
-  // Get RPC endpoint from env or use default
   const endpoint = useMemo(() => {
-    return process.env.NEXT_PUBLIC_SOLANA_RPC || clusterApiUrl('mainnet-beta');
+    return DEFAULT_PUBLIC_SOLANA_RPC;
   }, []);
 
   // Configure wallets - Specter first for priority, then other wallets

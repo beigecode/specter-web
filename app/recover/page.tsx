@@ -9,6 +9,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import bs58 from 'bs58';
 import { GhostWriting } from '@/src/components/GhostWriting';
+import { DEFAULT_PUBLIC_SOLANA_RPC } from '@/src/lib/solana-rpc';
 
 // Specter Logo component
 function SpecterLogo({ size = 24 }: { size?: number }) {
@@ -130,7 +131,7 @@ export default function RecoverPage() {
     
     // Fetch balances for found wallets
     if (wallets.length > 0) {
-      const rpcUrl = process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
+      const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
       const connection = new Connection(rpcUrl, 'confirmed');
       
       const walletsWithBalances = await Promise.all(
@@ -195,7 +196,7 @@ export default function RecoverPage() {
     setError(null);
     
     try {
-      const rpcUrl = process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
+      const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
       const connection = new Connection(rpcUrl, 'confirmed');
       
       // Check on-chain balance of the shield wallet
@@ -282,7 +283,7 @@ export default function RecoverPage() {
     setSuccess(null);
     
     try {
-      const rpcUrl = process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
+      const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
       const connection = new Connection(rpcUrl, 'confirmed');
       
       // Leave some for rent
@@ -456,7 +457,7 @@ export default function RecoverPage() {
                         setSuccess(null);
                         try {
                           const keypair = Keypair.fromSecretKey(Uint8Array.from(wallet.secretKey));
-                          const rpcUrl = process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
+                          const rpcUrl = DEFAULT_PUBLIC_SOLANA_RPC;
                           const connection = new Connection(rpcUrl, 'confirmed');
                           
                           const balance = await connection.getBalance(keypair.publicKey);

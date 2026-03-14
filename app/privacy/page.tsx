@@ -61,8 +61,8 @@ export default function PrivacyPage() {
       {/* Navigation */}
       <nav className="fixed top-0 left-0 right-0 z-50 border-b border-hairline bg-paper/80 backdrop-blur-sm">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3 group">
-            <SpecterLogo size={32} className="opacity-80 group-hover:opacity-100 transition-opacity" />
+          <Link href="/" className="flex items-center gap-2 group">
+            <SpecterLogo size={48} className="h-12 w-12 opacity-85 group-hover:opacity-100 transition-opacity sm:h-14 sm:w-14" />
             <span className="font-display text-lg tracking-wide">Specter</span>
           </Link>
           <div className="flex items-center gap-3">

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Connection, Keypair, Transaction, PublicKey, SystemProgram, TransactionInstruction } from '@solana/web3.js';
+import { getServerSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 export const runtime = 'nodejs';
 
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
 
     // Create connection
     const connection = new Connection(
-      process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com',
+      getServerSolanaRpcUrl(),
       { commitment: 'finalized' }
     );
 

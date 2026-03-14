@@ -62,62 +62,47 @@ export interface StarpayError {
   message: string;
 }
 
-const BASE_URL = 'https://www.starpay.cards/api/v1';
+const API_BASE_URL = '/api/starpay';
+
+async function fetchStarpayProxy<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  return response.json();
+}
 
 /**
- * Create a card order
+ * Create a card order via the Specter backend proxy
  */
 export async function createCardOrder(
   request: CreateOrderRequest,
-  apiKey: string
+  _apiKey?: string
 ): Promise<CreateOrderResponse | StarpayError> {
-  const response = await fetch(`${BASE_URL}/cards/order`, {
+  return fetchStarpayProxy('/order', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(request),
   });
-  return response.json();
 }
 
 /**
- * Get order status
+ * Get order status via the Specter backend proxy
  */
 export async function getOrderStatus(
   orderId: string,
-  apiKey: string
+  _apiKey?: string
 ): Promise<OrderStatusResponse | StarpayError> {
-  const response = await fetch(
-    `${BASE_URL}/cards/order/status?orderId=${encodeURIComponent(orderId)}`,
-    {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-      },
-    }
-  );
-  return response.json();
+  return fetchStarpayProxy(`/order?orderId=${encodeURIComponent(orderId)}`);
 }
 
 /**
- * Get pricing for an amount
+ * Get pricing for an amount via the Specter backend proxy
  */
 export async function getPricing(
   amount: number,
-  apiKey: string
+  _apiKey?: string
 ): Promise<PricingResponse | StarpayError> {
-  const response = await fetch(
-    `${BASE_URL}/cards/price?amount=${encodeURIComponent(amount)}`,
-    {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-      },
-    }
-  );
-  return response.json();
+  return fetchStarpayProxy(`/pricing?amount=${encodeURIComponent(amount)}`);
 }
 
 // ============================================================================

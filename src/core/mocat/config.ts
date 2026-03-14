@@ -6,10 +6,11 @@
 
 import { PublicKey } from '@solana/web3.js';
 import type { MocatConfig } from './types';
+import { DEFAULT_PUBLIC_SOLANA_RPC, getServerSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 // Environment-based configuration
 const CLUSTER = (process.env.NEXT_PUBLIC_SOLANA_CLUSTER || 'mainnet-beta') as MocatConfig['cluster'];
-const RPC_ENDPOINT = process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com';
+const RPC_ENDPOINT = getServerSolanaRpcUrl() || DEFAULT_PUBLIC_SOLANA_RPC;
 const JITO_ENDPOINT = process.env.NEXT_PUBLIC_JITO_URL || 'https://ny.mainnet.block-engine.jito.wtf/api/v1/bundles';
 const GAS_WALLET_ADDRESS = process.env.NEXT_PUBLIC_GAS_WALLET_PUBKEY;
 

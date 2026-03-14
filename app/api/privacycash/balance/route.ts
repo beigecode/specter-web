@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { getServerSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -61,7 +62,7 @@ export async function POST(request: NextRequest) {
     // Get RPC URL
     const rpcUrl = cluster === 'devnet'
       ? 'https://api.devnet.solana.com'
-      : (process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com');
+      : getServerSolanaRpcUrl();
 
     // Use the Privacy Cash SDK
     log('info', 'Loading Privacy Cash SDK...');

@@ -20,6 +20,7 @@ import {
   getAccount,
   getMint,
 } from '@solana/spl-token';
+import { DEFAULT_PUBLIC_SOLANA_RPC } from '@/src/lib/solana-rpc';
 
 // ============================================================================
 // Types
@@ -49,8 +50,7 @@ export interface TransactionHistoryItem {
 // Connection Management
 // ============================================================================
 
-// Use Helius RPC for better performance
-const RPC_URL = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || 'https://mainnet.helius-rpc.com/?api-key=998822a9-27d1-4c4b-8b52-7e6dec354cd7';
+const RPC_URL = DEFAULT_PUBLIC_SOLANA_RPC;
 
 let _connection: Connection | null = null;
 

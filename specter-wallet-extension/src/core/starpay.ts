@@ -116,20 +116,28 @@ export interface AccountInfoResponse {
   status: 'active' | 'inactive';
 }
 
-const DEFAULT_BASE_URL = 'https://www.starpay.cards/api/v1';
+const DEFAULT_PROXY_BASE_URL = (
+  import.meta.env.VITE_CLAIM_BASE_URL || 'https://bigspecter.vercel.app/claim'
+)
+  .replace(/\/$/, '')
+  .replace(/\/claim$/, '');
+
+async function fetchProxy<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${DEFAULT_PROXY_BASE_URL}${path}`, init);
+  return response.json();
+}
 
 /**
- * Create a card order via Starpay API
+ * Create a card order via the Specter backend proxy
  * Returns a payment address where user should send SOL
  */
 export async function createCardOrder(
   request: CreateOrderRequest,
-  config: StarpayConfig
+  _config: StarpayConfig
 ): Promise<CreateOrderResponse | StarpayError> {
-  const response = await fetch(`${config.baseUrl || DEFAULT_BASE_URL}/cards/order`, {
+  return fetchProxy('/api/starpay/order', {
     method: 'POST',
     headers: {
-      'Authorization': `Bearer ${config.apiKey}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
@@ -138,8 +146,6 @@ export async function createCardOrder(
       email: request.email,
     }),
   });
-
-  return response.json();
 }
 
 /**
@@ -148,19 +154,9 @@ export async function createCardOrder(
  */
 export async function getOrderStatus(
   orderId: string,
-  config: StarpayConfig
+  _config: StarpayConfig
 ): Promise<OrderStatusResponse | StarpayError> {
-  const response = await fetch(
-    `${config.baseUrl || DEFAULT_BASE_URL}/cards/order/status?orderId=${encodeURIComponent(orderId)}`,
-    {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${config.apiKey}`,
-      },
-    }
-  );
-
-  return response.json();
+  return fetchProxy(`/api/starpay/order?orderId=${encodeURIComponent(orderId)}`);
 }
 
 /**
@@ -168,35 +164,18 @@ export async function getOrderStatus(
  */
 export async function getPricing(
   amount: number,
-  config: StarpayConfig
+  _config: StarpayConfig
 ): Promise<PricingResponse | StarpayError> {
-  const response = await fetch(
-    `${config.baseUrl || DEFAULT_BASE_URL}/cards/price?amount=${encodeURIComponent(amount)}`,
-    {
-      method: 'GET',
-      headers: {
-        'Authorization': `Bearer ${config.apiKey}`,
-      },
-    }
-  );
-
-  return response.json();
+  return fetchProxy(`/api/starpay/pricing?amount=${encodeURIComponent(amount)}`);
 }
 
 /**
  * Get Starpay account info (balance, stats, etc.)
  */
 export async function getAccountInfo(
-  config: StarpayConfig
+  _config: StarpayConfig
 ): Promise<AccountInfoResponse | StarpayError> {
-  const response = await fetch(`${config.baseUrl || DEFAULT_BASE_URL}/me`, {
-    method: 'GET',
-    headers: {
-      'Authorization': `Bearer ${config.apiKey}`,
-    },
-  });
-
-  return response.json();
+  return fetchProxy('/api/starpay/account');
 }
 
 // ============================================================================

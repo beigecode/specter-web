@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Keypair, PublicKey, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { getServerSolanaRpcUrl } from '@/src/lib/solana-rpc';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120; // Allow up to 120 seconds for withdraw (ZK proof generation)
@@ -100,7 +101,7 @@ export async function POST(request: NextRequest) {
     // Get RPC URL
     const rpcUrl = cluster === 'devnet'
       ? 'https://api.devnet.solana.com'
-      : (process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_SOLANA_RPC || 'https://api.mainnet-beta.solana.com');
+      : getServerSolanaRpcUrl();
 
     log('info', 'Configuration:', {
       rpcUrl: rpcUrl.slice(0, 50) + '...',

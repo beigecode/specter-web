@@ -46,6 +46,7 @@ import { sign } from '@noble/ed25519';
 const VAULT_STORAGE_KEY = 'specter_vault';
 const SETTINGS_KEY = 'specter_settings';
 const STARPAY_KEY = 'specter_starpay';
+const SERVER_MANAGED_STARPAY_KEY = 'server-managed';
 
 // Starpay config (stored separately for security)
 interface SavedOrder {
@@ -74,7 +75,7 @@ interface StarpaySettings {
 }
 
 let starpaySettings: StarpaySettings = {
-  apiKey: '',
+  apiKey: SERVER_MANAGED_STARPAY_KEY,
   savedCards: [],
 };
 
@@ -83,7 +84,7 @@ type Network = 'mainnet' | 'devnet';
 
 const NETWORKS: Record<Network, { rpcUrl: string; explorerUrl: string }> = {
   mainnet: {
-    rpcUrl: 'https://mainnet.helius-rpc.com/?api-key=998822a9-27d1-4c4b-8b52-7e6dec354cd7',
+    rpcUrl: 'https://api.mainnet-beta.solana.com',
     explorerUrl: 'https://explorer.solana.com',
   },
   devnet: {
@@ -116,7 +117,11 @@ chrome.storage.local.get([SETTINGS_KEY, STARPAY_KEY], (result) => {
       settings = { ...settings, ...result[SETTINGS_KEY] };
     }
     if (result[STARPAY_KEY]) {
-      starpaySettings = { ...starpaySettings, ...result[STARPAY_KEY] };
+      const storedSettings = { ...starpaySettings, ...result[STARPAY_KEY] };
+      starpaySettings = {
+        ...storedSettings,
+        apiKey: storedSettings.apiKey || SERVER_MANAGED_STARPAY_KEY,
+      };
     }
   } catch (error) {
     console.error('Failed to load settings:', error);
@@ -613,7 +618,7 @@ async function signTransaction(_transaction: unknown) {
 
 async function setStarpayApiKey(apiKey: string) {
   console.log('[Starpay] Setting API key, length:', apiKey?.length);
-  starpaySettings.apiKey = apiKey;
+  starpaySettings.apiKey = SERVER_MANAGED_STARPAY_KEY;
   try {
     await chrome.storage.local.set({ [STARPAY_KEY]: starpaySettings });
     console.log('[Starpay] API key saved successfully');

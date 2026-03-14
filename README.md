@@ -1,5 +1,9 @@
 # Specter
 
+LIVE WEB APP: https://bigspecter.vercel.app/
+
+WALLET CHROME EXTENSION: https://chromewebstore.google.com/detail/specter-wallet/mafodfckpfcodcjjiaaedcffkldakjbl (Update 2 Feb)
+
 **Privacy-first Solana toolkit for token launches, viral onboarding, and discreet spending.**
 
 Specter is a Next.js application that enables private token launches on Pump.fun through a guided wizard flow, combined with a browser wallet extension for claim-based viral distribution — plus **NO-KYC debit cards** so you can **spend your Solana earnings discreetly** with **Apple Pay and Google Pay straight out of Specter Wallet**.
@@ -84,6 +88,9 @@ DIRECT_URL="postgresql://postgres:password@db.xxx.supabase.co:5432/postgres"
 
 # App
 NEXT_PUBLIC_BASE_URL="https://your-app.vercel.app"
+
+# Starpay (server-side only)
+STARPAY_API_KEY="your-starpay-api-key"
 
 # Twitter OAuth (for claim verification)
 TWITTER_CLIENT_ID="your-client-id"
