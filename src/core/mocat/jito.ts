@@ -10,7 +10,7 @@
 import { Transaction } from '@solana/web3.js';
 import type { JitoBundleResult, SubmitReceipt } from './types';
 import { DEFAULT_JITO_TIP } from './config';
-import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl, getClientSolanaWsUrl } from '@/src/lib/solana-rpc';
 
 // ============================================================================
 // Bundle Submission
@@ -97,7 +97,10 @@ export async function submitDirect(args: {
 }): Promise<SubmitReceipt> {
   const { transaction, signers, connection: providedConnection } = args;
 
-  const connection = providedConnection || new Connection(getClientSolanaRpcUrl(), 'confirmed');
+  const connection = providedConnection || new Connection(getClientSolanaRpcUrl(), {
+    commitment: 'confirmed',
+    wsEndpoint: getClientSolanaWsUrl(),
+  });
 
   console.log('[jito] Submitting transaction directly via RPC...');
 

@@ -9,6 +9,33 @@ import { WalletDrawer } from '@/src/components/wallet/WalletDrawer';
 import { useWallet as useWebWallet } from '@/src/lib/wallet/WalletContext';
 
 const CHROME_WEB_STORE_URL = 'https://chromewebstore.google.com/detail/specter-wallet/mafodfckpfcodcjjiaaedcffkldakjbl';
+const PRIVACY_CASH_AUDITS_URL = 'https://github.com/Privacy-Cash/privacy-cash/tree/main/audits';
+const PRIVACY_CASH_AUDITS = [
+  {
+    firm: 'Accretion',
+    scope: 'USDC',
+    date: 'Dec 8, 2025',
+    href: 'https://github.com/Privacy-Cash/privacy-cash/blob/main/audits/Accretion%20Audit%20Report%20(USDC).pdf',
+  },
+  {
+    firm: 'Kriko',
+    scope: 'SPL',
+    date: 'Dec 18, 2025',
+    href: 'https://github.com/Privacy-Cash/privacy-cash/blob/main/audits/Kriko%20Audit%20Report%20(SPL).pdf',
+  },
+  {
+    firm: 'Veridise',
+    scope: 'USDC + SOL',
+    date: 'Dec 8, 2025',
+    href: 'https://github.com/Privacy-Cash/privacy-cash/blob/main/audits/Veridise%20Audit%20Report%20(USDC%2BSOL).pdf',
+  },
+  {
+    firm: 'Zigtur',
+    scope: 'USDC + SPL',
+    date: 'Feb 10, 2026',
+    href: 'https://github.com/Privacy-Cash/privacy-cash/blob/main/audits/Zigtur%20Audit%20Report%20(USDC%20%2B%20SPL).pdf',
+  },
+] as const;
 
 // Specter Logo component
 function SpecterLogo({ size = 24, className = '' }: { size?: number; className?: string }) {
@@ -773,6 +800,64 @@ export default function LandingPage() {
               Enter Specter
             </Link>
           </FadeIn>
+        </div>
+      </section>
+
+      <section className="px-6 pb-20">
+        <div className="max-w-5xl mx-auto rounded-2xl border border-hairline bg-hairline/20 px-6 py-8 md:px-8">
+          <FadeIn>
+            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+              <div>
+                <p className="text-[11px] uppercase tracking-[0.28em] text-muted mb-3">
+                  Audit Archive
+                </p>
+                <h3 className="font-display text-2xl md:text-3xl text-ink">
+                  Underlying Privacy Cash rail has public third-party audits.
+                </h3>
+              </div>
+
+              <a
+                href={PRIVACY_CASH_AUDITS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm text-muted hover:text-ink transition-colors"
+              >
+                View full archive
+              </a>
+            </div>
+          </FadeIn>
+
+          <FadeIn delay={0.08}>
+            <p className="mt-4 max-w-3xl text-sm leading-relaxed text-muted">
+              Specter integrates Privacy Cash for shielded flows. Public reports currently posted
+              by the Privacy Cash team include the following audits.
+            </p>
+          </FadeIn>
+
+          <div className="mt-8 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {PRIVACY_CASH_AUDITS.map((audit, index) => (
+              <FadeIn key={audit.firm} delay={0.12 + index * 0.05}>
+                <a
+                  href={audit.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block rounded-xl border border-hairline bg-paper/70 px-4 py-4 transition-colors hover:border-muted"
+                >
+                  <p className="text-xs uppercase tracking-[0.22em] text-muted">
+                    {audit.date}
+                  </p>
+                  <div className="mt-3 flex items-baseline justify-between gap-3">
+                    <p className="font-display text-xl text-ink">
+                      {audit.firm}
+                    </p>
+                    <span className="text-xs text-muted">
+                      {audit.scope}
+                    </span>
+                  </div>
+                </a>
+              </FadeIn>
+            ))}
+          </div>
         </div>
       </section>
 

@@ -13,7 +13,7 @@ import {
   LedgerWalletAdapter,
   CoinbaseWalletAdapter,
 } from '@solana/wallet-adapter-wallets';
-import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl, getClientSolanaWsUrl } from '@/src/lib/solana-rpc';
 
 // Specter Wallet Adapter
 import { SpecterWalletAdapter } from '@/src/lib/wallet-adapters';
@@ -29,6 +29,12 @@ export function WalletProviders({ children }: WalletProvidersProps) {
   const endpoint = useMemo(() => {
     return getClientSolanaRpcUrl();
   }, []);
+  const config = useMemo(() => {
+    return {
+      commitment: 'confirmed' as const,
+      wsEndpoint: getClientSolanaWsUrl(),
+    };
+  }, []);
 
   // Configure wallets - Specter first for priority, then other wallets
   const wallets = useMemo(() => [
@@ -41,7 +47,7 @@ export function WalletProviders({ children }: WalletProvidersProps) {
   ], []);
 
   return (
-    <ConnectionProvider endpoint={endpoint}>
+    <ConnectionProvider endpoint={endpoint} config={config}>
       <WalletProvider wallets={wallets} autoConnect>
         <WalletModalProvider>
           {children}

@@ -20,7 +20,7 @@ import {
   getAccount,
   getMint,
 } from '@solana/spl-token';
-import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl, getClientSolanaWsUrl } from '@/src/lib/solana-rpc';
 
 // ============================================================================
 // Types
@@ -56,7 +56,10 @@ export function getConnection(): Connection {
   const rpcUrl = getClientSolanaRpcUrl();
 
   if (!_connection || _connection.rpcEndpoint !== rpcUrl) {
-    _connection = new Connection(rpcUrl, 'confirmed');
+    _connection = new Connection(rpcUrl, {
+      commitment: 'confirmed',
+      wsEndpoint: getClientSolanaWsUrl(),
+    });
   }
   return _connection;
 }

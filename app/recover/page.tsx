@@ -9,7 +9,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import bs58 from 'bs58';
 import { GhostWriting } from '@/src/components/GhostWriting';
-import { getClientSolanaRpcUrl } from '@/src/lib/solana-rpc';
+import { getClientSolanaRpcUrl, getClientSolanaWsUrl } from '@/src/lib/solana-rpc';
 
 // Specter Logo component
 function SpecterLogo({ size = 24 }: { size?: number }) {
@@ -46,7 +46,10 @@ interface RecoveryResult {
 }
 
 function createClientConnection(): Connection {
-  return new Connection(getClientSolanaRpcUrl(), 'confirmed');
+  return new Connection(getClientSolanaRpcUrl(), {
+    commitment: 'confirmed',
+    wsEndpoint: getClientSolanaWsUrl(),
+  });
 }
 
 export default function RecoverPage() {
