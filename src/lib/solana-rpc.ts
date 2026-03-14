@@ -1,5 +1,19 @@
 export const SOLANA_RPC_PROXY_PATH = '/api/solana-rpc';
 
+function getAppBaseUrl(): string {
+  const publicBaseUrl = process.env.NEXT_PUBLIC_BASE_URL;
+
+  if (publicBaseUrl) {
+    return publicBaseUrl;
+  }
+
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL}`;
+  }
+
+  return 'http://localhost:3000';
+}
+
 export function getServerSolanaRpcUrl(): string {
   const rpcUrl = process.env.SOLANA_RPC;
 
@@ -11,9 +25,6 @@ export function getServerSolanaRpcUrl(): string {
 }
 
 export function getClientSolanaRpcUrl(): string {
-  if (typeof window === 'undefined') {
-    throw new Error('Client Solana RPC URL requested outside the browser');
-  }
-
-  return new URL(SOLANA_RPC_PROXY_PATH, window.location.origin).toString();
+  const origin = typeof window !== 'undefined' ? window.location.origin : getAppBaseUrl();
+  return new URL(SOLANA_RPC_PROXY_PATH, origin).toString();
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 // Mock quote for development when API is unavailable
 function getMockQuote(sell: string, buy: string, amt: string) {
