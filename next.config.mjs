@@ -2,9 +2,7 @@
 const nextConfig = {
   reactStrictMode: true,
   
-  // For Next.js 14: externalize packages that use WASM/native modules
   experimental: {
-    serverComponentsExternalPackages: ['privacycash', '@lightprotocol/hasher.rs'],
     outputFileTracingIncludes: {
       '/api/privacycash/deposit/route': [
         './vendor/privacycash-sdk/circuit2/**/*',
@@ -49,14 +47,6 @@ const nextConfig = {
         asyncWebAssembly: true,
         layers: true,
       };
-      
-      // Mark privacycash as external - don't bundle it, load at runtime
-      // This prevents webpack from trying to resolve it at build time
-      config.externals = [
-        ...(config.externals || []),
-        'privacycash',
-        '@lightprotocol/hasher.rs',
-      ];
     }
 
     return config;
