@@ -20,12 +20,12 @@ function log(level: 'info' | 'warn' | 'error' | 'debug', message: string, data?:
 
 /**
  * Dynamically load Privacy Cash SDK
- * Module is externalized in next.config.mjs, loaded at runtime
- * Type declarations are in types/privacycash.d.ts
+ * Load the vendored SDK directly from the repo so its circuit assets can be
+ * traced from project files instead of from a pnpm external package path.
  */
 async function loadPrivacyCash() {
   try {
-    const mod = await import('privacycash');
+    const mod = await import('../../../../vendor/privacycash-sdk/dist/index.js');
     return mod;
   } catch (error) {
     log('error', 'Failed to load Privacy Cash SDK', { error });
