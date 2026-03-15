@@ -11,11 +11,13 @@ import bs58 from 'bs58'
 import { withdraw } from './withdraw.js';
 import { LocalStorage } from "node-localstorage";
 import path from 'node:path'
+import os from 'node:os'
 import { depositSPL } from './depositSPL.js';
 import { withdrawSPL } from './withdrawSPL.js';
 import { getAssociatedTokenAddress } from '@solana/spl-token';
 
-let storage = new LocalStorage(path.join(process.cwd(), "cache"));
+const cacheDir = process.env.PRIVACYCASH_CACHE_DIR || path.join(os.tmpdir(), "privacycash-cache");
+let storage = new LocalStorage(cacheDir);
 
 export class PrivacyCash {
     private connection: Connection

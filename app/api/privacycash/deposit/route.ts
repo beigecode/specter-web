@@ -29,7 +29,8 @@ async function loadPrivacyCash() {
     return mod;
   } catch (error) {
     log('error', 'Failed to load Privacy Cash SDK', { error });
-    throw new Error('Privacy Cash SDK not available. Please ensure it is installed.');
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    throw new Error(`Privacy Cash SDK load failed: ${errorMessage}`);
   }
 }
 

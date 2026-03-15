@@ -328,7 +328,7 @@ export class PrivacyCashEngine {
       });
       logger.error(MODULE, 'Privacy Cash deposit failed', responseData);
       logger.groupEnd();
-      throw new Error(responseData.error || responseData.message || 'Privacy Cash deposit failed');
+      throw new Error(responseData.message || responseData.details || responseData.error || 'Privacy Cash deposit failed');
     }
 
     logger.api('/api/privacycash/deposit', 'response', responseData);
@@ -427,7 +427,7 @@ export class PrivacyCashEngine {
       });
       logger.error(MODULE, 'Privacy Cash withdraw failed', responseData);
       logger.groupEnd();
-      throw new Error(responseData.error || responseData.message || 'Privacy Cash withdraw failed');
+      throw new Error(responseData.message || responseData.details || responseData.error || 'Privacy Cash withdraw failed');
     }
 
     logger.api('/api/privacycash/withdraw', 'response', responseData);
