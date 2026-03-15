@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Keypair, PublicKey, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { getServerSolanaRpcUrl } from '@/src/lib/solana-rpc';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120; // Allow up to 120 seconds for withdraw (ZK proof generation)
@@ -25,7 +27,9 @@ function log(level: 'info' | 'warn' | 'error' | 'debug', message: string, data?:
  */
 async function loadPrivacyCash() {
   try {
-    const mod = await import('../../../../vendor/privacycash-sdk/dist/index.js');
+    const sdkPath = path.join(process.cwd(), 'vendor/privacycash-sdk/dist/index.js');
+    const sdkUrl = pathToFileURL(sdkPath).href;
+    const mod = await import(sdkUrl);
     return mod;
   } catch (error) {
     log('error', 'Failed to load Privacy Cash SDK', { error });
