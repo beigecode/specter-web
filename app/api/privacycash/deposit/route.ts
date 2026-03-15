@@ -45,6 +45,9 @@ export async function POST(request: NextRequest) {
   
   log('info', '═══════════════════════════════════════════════════════');
   log('info', 'DEPOSIT REQUEST RECEIVED');
+  log('info', 'Runtime environment:', {
+    nodeVersion: process.version,
+  });
   
   try {
     const body = await request.json();
