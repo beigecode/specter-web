@@ -1,7 +1,7 @@
 import { PublicKey } from '@solana/web3.js';
 import BN from 'bn.js';
 import { Keypair as UtxoKeypair } from './models/keypair.js';
-import { WasmFactory } from '../../../node_modules/@lightprotocol/hasher.rs/dist/browser-fat/es/index_browser_fat.js';
+import { WasmFactory } from '../../lightprotocol-hasher/browser-fat/es/index_browser_fat.js';
 //@ts-ignore
 import * as ffjavascript from 'ffjavascript';
 import { FETCH_UTXOS_GROUP_SIZE, RELAYER_API_URL, LSK_ENCRYPTED_OUTPUTS, LSK_FETCH_OFFSET, PROGRAM_ID } from './utils/constants.js';
