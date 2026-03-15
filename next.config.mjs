@@ -4,7 +4,7 @@ const nextConfig = {
   
   experimental: {
     outputFileTracingIncludes: {
-      '/api/privacycash/deposit/route': [
+      '/api/privacycash/deposit': [
         './vendor/privacycash-sdk/dist/**/*',
         './vendor/privacycash-sdk/circuit2/**/*',
         './vendor/lightprotocol-hasher/**/*',
@@ -14,7 +14,7 @@ const nextConfig = {
         './node_modules/@lightprotocol/hasher.rs/**/*',
         './node_modules/.pnpm/@lightprotocol+hasher.rs@*/node_modules/@lightprotocol/hasher.rs/**/*',
       ],
-      '/api/privacycash/withdraw/route': [
+      '/api/privacycash/withdraw': [
         './vendor/privacycash-sdk/dist/**/*',
         './vendor/privacycash-sdk/circuit2/**/*',
         './vendor/lightprotocol-hasher/**/*',
@@ -24,7 +24,7 @@ const nextConfig = {
         './node_modules/@lightprotocol/hasher.rs/**/*',
         './node_modules/.pnpm/@lightprotocol+hasher.rs@*/node_modules/@lightprotocol/hasher.rs/**/*',
       ],
-      '/api/privacycash/balance/route': [
+      '/api/privacycash/balance': [
         './vendor/privacycash-sdk/dist/**/*',
         './vendor/privacycash-sdk/circuit2/**/*',
         './vendor/lightprotocol-hasher/**/*',
