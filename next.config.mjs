@@ -5,24 +5,30 @@ const nextConfig = {
   experimental: {
     outputFileTracingIncludes: {
       '/api/privacycash/deposit/route': [
+        './vendor/privacycash-sdk/dist/**/*',
         './vendor/privacycash-sdk/circuit2/**/*',
         './vendor/lightprotocol-hasher/**/*',
+        './vendor/privacycash-sdk/package.json',
         './node_modules/privacycash/circuit2/**/*',
         './node_modules/.pnpm/privacycash@*/node_modules/privacycash/circuit2/**/*',
         './node_modules/@lightprotocol/hasher.rs/**/*',
         './node_modules/.pnpm/@lightprotocol+hasher.rs@*/node_modules/@lightprotocol/hasher.rs/**/*',
       ],
       '/api/privacycash/withdraw/route': [
+        './vendor/privacycash-sdk/dist/**/*',
         './vendor/privacycash-sdk/circuit2/**/*',
         './vendor/lightprotocol-hasher/**/*',
+        './vendor/privacycash-sdk/package.json',
         './node_modules/privacycash/circuit2/**/*',
         './node_modules/.pnpm/privacycash@*/node_modules/privacycash/circuit2/**/*',
         './node_modules/@lightprotocol/hasher.rs/**/*',
         './node_modules/.pnpm/@lightprotocol+hasher.rs@*/node_modules/@lightprotocol/hasher.rs/**/*',
       ],
       '/api/privacycash/balance/route': [
+        './vendor/privacycash-sdk/dist/**/*',
         './vendor/privacycash-sdk/circuit2/**/*',
         './vendor/lightprotocol-hasher/**/*',
+        './vendor/privacycash-sdk/package.json',
         './node_modules/privacycash/circuit2/**/*',
         './node_modules/.pnpm/privacycash@*/node_modules/privacycash/circuit2/**/*',
         './node_modules/@lightprotocol/hasher.rs/**/*',
