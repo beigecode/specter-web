@@ -5,6 +5,26 @@ const nextConfig = {
   // For Next.js 14: externalize packages that use WASM/native modules
   experimental: {
     serverComponentsExternalPackages: ['privacycash', '@lightprotocol/hasher.rs'],
+    outputFileTracingIncludes: {
+      '/api/privacycash/deposit/route': [
+        './node_modules/privacycash/circuit2/**/*',
+        './node_modules/.pnpm/privacycash@*/node_modules/privacycash/circuit2/**/*',
+        './node_modules/@lightprotocol/hasher.rs/dist/**/*',
+        './node_modules/.pnpm/@lightprotocol+hasher.rs@*/node_modules/@lightprotocol/hasher.rs/dist/**/*',
+      ],
+      '/api/privacycash/withdraw/route': [
+        './node_modules/privacycash/circuit2/**/*',
+        './node_modules/.pnpm/privacycash@*/node_modules/privacycash/circuit2/**/*',
+        './node_modules/@lightprotocol/hasher.rs/dist/**/*',
+        './node_modules/.pnpm/@lightprotocol+hasher.rs@*/node_modules/@lightprotocol/hasher.rs/dist/**/*',
+      ],
+      '/api/privacycash/balance/route': [
+        './node_modules/privacycash/circuit2/**/*',
+        './node_modules/.pnpm/privacycash@*/node_modules/privacycash/circuit2/**/*',
+        './node_modules/@lightprotocol/hasher.rs/dist/**/*',
+        './node_modules/.pnpm/@lightprotocol+hasher.rs@*/node_modules/@lightprotocol/hasher.rs/dist/**/*',
+      ],
+    },
   },
   
   webpack: (config, { isServer }) => {
