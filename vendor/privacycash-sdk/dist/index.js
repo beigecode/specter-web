@@ -5,7 +5,7 @@ import { getBalanceFromUtxosSPL, getUtxosSPL } from './getUtxosSPL.js';
 import { LSK_ENCRYPTED_OUTPUTS, LSK_FETCH_OFFSET, tokens, USDC_MINT } from './utils/constants.js';
 import { logger, setLogger } from './utils/logger.js';
 import { EncryptionService } from './utils/encryption.js';
-import { WasmFactory } from '../../lightprotocol-hasher/browser-fat/es/index_browser_fat.js';
+import { WasmFactory } from '../../lightprotocol-hasher/browser-fat/cjs/index_browser_fat.cjs';
 import bs58 from 'bs58';
 import { withdraw } from './withdraw.js';
 import { LocalStorage } from "node-localstorage";

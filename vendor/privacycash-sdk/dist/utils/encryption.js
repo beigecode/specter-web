@@ -1,7 +1,7 @@
 import nacl from 'tweetnacl';
 import * as crypto from 'crypto';
 import { Utxo } from '../models/utxo.js';
-import { WasmFactory } from '../../../lightprotocol-hasher/browser-fat/es/index_browser_fat.js';
+import { WasmFactory } from '../../../lightprotocol-hasher/browser-fat/cjs/index_browser_fat.cjs';
 import { Keypair as UtxoKeypair } from '../models/keypair.js';
 import { keccak256 } from '@ethersproject/keccak256';
 import { TRANSACT_IX_DISCRIMINATOR, TRANSACT_SPL_IX_DISCRIMINATOR } from './constants.js';

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { 
   ConnectionProvider, 
   WalletProvider 
@@ -26,6 +26,12 @@ interface WalletProvidersProps {
 }
 
 export function WalletProviders({ children }: WalletProvidersProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const endpoint = useMemo(() => {
     return getClientSolanaRpcUrl();
   }, []);
@@ -45,6 +51,17 @@ export function WalletProviders({ children }: WalletProvidersProps) {
     new LedgerWalletAdapter(),
     new CoinbaseWalletAdapter(),
   ], []);
+
+  if (!mounted) {
+    return (
+      <div className="min-h-screen bg-paper flex items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto h-10 w-10 rounded-full border border-hairline bg-paper/70" />
+          <p className="mt-4 text-sm text-muted">Loading wallet environment...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <ConnectionProvider endpoint={endpoint} config={config}>
