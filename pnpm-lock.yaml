@@ -75,8 +75,8 @@ importers:
         specifier: 14.2.28
         version: 14.2.28(@babel/core@7.28.6)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       privacycash:
-        specifier: github:Privacy-Cash/privacy-cash-sdk
-        version: https://codeload.github.com/Privacy-Cash/privacy-cash-sdk/tar.gz/40956ea0aed8ba6f9e9156dcb8d87bc696d7f02c(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@5.0.10)
+        specifier: file:vendor/privacycash-sdk
+        version: file:vendor/privacycash-sdk(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@5.0.10)
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -3292,7 +3292,7 @@ packages:
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
-    deprecated: Glob versions prior to v9 are no longer supported
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
@@ -4163,9 +4163,8 @@ packages:
       typescript:
         optional: true
 
-  privacycash@https://codeload.github.com/Privacy-Cash/privacy-cash-sdk/tar.gz/40956ea0aed8ba6f9e9156dcb8d87bc696d7f02c:
-    resolution: {tarball: https://codeload.github.com/Privacy-Cash/privacy-cash-sdk/tar.gz/40956ea0aed8ba6f9e9156dcb8d87bc696d7f02c}
-    version: 1.1.9
+  privacycash@file:vendor/privacycash-sdk:
+    resolution: {directory: vendor/privacycash-sdk, type: directory}
 
   process-nextick-args@2.0.1:
     resolution: {integrity: sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==}
@@ -10828,7 +10827,7 @@ snapshots:
     transitivePeerDependencies:
       - magicast
 
-  privacycash@https://codeload.github.com/Privacy-Cash/privacy-cash-sdk/tar.gz/40956ea0aed8ba6f9e9156dcb8d87bc696d7f02c(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@5.0.10):
+  privacycash@file:vendor/privacycash-sdk(bufferutil@4.1.0)(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(utf-8-validate@5.0.10):
     dependencies:
       '@coral-xyz/anchor': 0.31.1(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)
       '@ethersproject/keccak256': 5.8.0
