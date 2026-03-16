@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Keypair, Connection, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { getServerSolanaRpcUrl } from '@/src/lib/solana-rpc';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120; // Allow up to 120 seconds for deposit
@@ -28,8 +27,8 @@ function log(level: 'info' | 'warn' | 'error' | 'debug', message: string, data?:
 async function loadPrivacyCash() {
   try {
     const sdkPath = path.join(process.cwd(), 'vendor/privacycash-sdk/dist/index.js');
-    const sdkUrl = pathToFileURL(sdkPath).href;
-    const mod = await import(sdkUrl);
+    const runtimeRequire = (0, eval)('require') as NodeJS.Require;
+    const mod = runtimeRequire(sdkPath);
     return mod;
   } catch (error) {
     log('error', 'Failed to load Privacy Cash SDK', { error });
