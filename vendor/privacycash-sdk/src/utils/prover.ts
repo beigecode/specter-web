@@ -12,6 +12,7 @@
 import * as anchor from "@coral-xyz/anchor";
 import { wtns, groth16 } from 'snarkjs'
 import { FIELD_SIZE } from './constants.js'
+import { logger } from './logger.js'
 
 // @ts-ignore - ignore TypeScript errors for ffjavascript
 import { utils } from 'ffjavascript'
@@ -71,21 +72,35 @@ async function prove(input: any, keyBasePath: string, options?: { singleThread?:
   publicSignals: string[];
 }> {
   // Detect if we should use single-threaded mode (for Deno/Bun compatibility)
-  const useSingleThread = options?.singleThread ?? shouldUseSingleThread();
+  const forceSingleThread = process.env.PRIVACYCASH_SINGLE_THREAD === '1';
+  const useSingleThread = options?.singleThread ?? (forceSingleThread || shouldUseSingleThread());
 
   // Single-thread options need to be passed to BOTH witness calculation AND proving
   const singleThreadOpts = useSingleThread ? { singleThread: true } : undefined;
+  const startedAt = Date.now();
+  logger.info(`starting groth16.fullProve${useSingleThread ? ' (single-thread)' : ''}...`);
+  const heartbeat = setInterval(() => {
+    const elapsedSeconds = Math.floor((Date.now() - startedAt) / 1000);
+    logger.info(`ZK proof still running... ${elapsedSeconds}s elapsed`);
+  }, 30000);
+  heartbeat.unref?.();
 
-  // Call fullProve with all parameters:
-  // 1. input, 2. wasmFile, 3. zkeyFile, 4. logger, 5. wtnsCalcOptions, 6. proverOptions
-  return await groth16Typed.fullProve(
-    utilsTyped.stringifyBigInts(input),
-    `${keyBasePath}.wasm`,
-    `${keyBasePath}.zkey`,
-    undefined, // logger parameter
-    singleThreadOpts, // wtnsCalcOptions (5th param) - for witness calculation
-    singleThreadOpts  // proverOptions (6th param) - for proving
-  )
+  try {
+    // Call fullProve with all parameters:
+    // 1. input, 2. wasmFile, 3. zkeyFile, 4. logger, 5. wtnsCalcOptions, 6. proverOptions
+    const result = await groth16Typed.fullProve(
+      utilsTyped.stringifyBigInts(input),
+      `${keyBasePath}.wasm`,
+      `${keyBasePath}.zkey`,
+      undefined, // logger parameter
+      singleThreadOpts, // wtnsCalcOptions (5th param) - for witness calculation
+      singleThreadOpts  // proverOptions (6th param) - for proving
+    );
+    logger.info(`ZK proof generated in ${((Date.now() - startedAt) / 1000).toFixed(1)}s`);
+    return result;
+  } finally {
+    clearInterval(heartbeat);
+  }
 }
 
 /**
