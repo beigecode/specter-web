@@ -12,6 +12,8 @@ import { logger } from './utils/logger.js';
 // Use type assertion for the utility functions (same pattern as in get_verification_keys.ts)
 const utils = ffjavascript.utils as any;
 const { unstringifyBigInts, leInt2Buff } = utils;
+const UTXO_FETCH_RETRIES = Number(process.env.PRIVACYCASH_FETCH_RETRIES ?? 3);
+const UTXO_FETCH_TIMEOUT_MS = Number(process.env.PRIVACYCASH_FETCH_TIMEOUT_MS ?? 8000);
 
 /**
  * Interface for the UTXO data returned from the API
@@ -35,6 +37,39 @@ function sleep(ms: number): Promise<string> {
     return new Promise(resolve => setTimeout(() => {
         resolve('ok')
     }, ms))
+}
+
+async function fetchWithRetry(url: string): Promise<Response> {
+    let lastError: unknown;
+
+    for (let attempt = 1; attempt <= UTXO_FETCH_RETRIES; attempt++) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), UTXO_FETCH_TIMEOUT_MS);
+
+        try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response;
+        } catch (error) {
+            lastError = error;
+            logger.warn(`UTXO fetch attempt ${attempt}/${UTXO_FETCH_RETRIES} failed`, {
+                url,
+                error: error instanceof Error ? error.message : String(error),
+            });
+
+            if (attempt === UTXO_FETCH_RETRIES) {
+                break;
+            }
+
+            await sleep(250 * attempt);
+        } finally {
+            clearTimeout(timeout);
+        }
+    }
+
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 export function localstorageKey(key: PublicKey) {
@@ -162,8 +197,7 @@ async function fetchUserUtxos({ publicKey, connection, url, storage, encryptionS
     // Fetch all UTXOs from the API
     let encryptedOutputs: string[] = [];
     logger.debug('fetching utxo data', url)
-    let res = await fetch(url)
-    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+    let res = await fetchWithRetry(url)
     const data: any = await res.json()
     logger.debug('got utxo data')
     if (!data) {
