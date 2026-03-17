@@ -10,13 +10,22 @@ import { WasmFactory } from '@lightprotocol/hasher.rs';
 import bs58 from 'bs58'
 import { withdraw } from './withdraw.js';
 import { LocalStorage } from "node-localstorage";
+import { existsSync } from 'node:fs';
 import path from 'node:path'
 import os from 'node:os'
+import { fileURLToPath } from 'node:url';
 import { depositSPL } from './depositSPL.js';
 import { withdrawSPL } from './withdrawSPL.js';
 import { getAssociatedTokenAddress } from '@solana/spl-token';
 
 const cacheDir = process.env.PRIVACYCASH_CACHE_DIR || path.join(os.tmpdir(), "privacycash-cache");
+const moduleDir = typeof import.meta.dirname === 'string'
+  ? import.meta.dirname
+  : path.dirname(fileURLToPath(import.meta.url));
+const repoCircuitBasePath = path.join(process.cwd(), 'vendor', 'privacycash-sdk', 'circuit2', 'transaction2');
+const moduleCircuitBasePath = path.join(moduleDir, '..', 'circuit2', 'transaction2');
+const circuitBasePath = process.env.PRIVACYCASH_CIRCUIT_BASE_PATH
+  || (existsSync(`${repoCircuitBasePath}.wasm`) ? repoCircuitBasePath : moduleCircuitBasePath);
 let storage = new LocalStorage(cacheDir);
 
 export class PrivacyCash {
@@ -104,7 +113,7 @@ export class PrivacyCash {
                 tx.sign([this.keypair])
                 return tx
             },
-            keyBasePath: path.join(import.meta.dirname, '..', 'circuit2', 'transaction2'),
+            keyBasePath: circuitBasePath,
             storage
         })
         this.isRuning = false
@@ -131,7 +140,7 @@ export class PrivacyCash {
                 tx.sign([this.keypair])
                 return tx
             },
-            keyBasePath: path.join(import.meta.dirname, '..', 'circuit2', 'transaction2'),
+            keyBasePath: circuitBasePath,
             storage
         })
         this.isRuning = false
@@ -159,7 +168,7 @@ export class PrivacyCash {
             encryptionService: this.encryptionService,
             publicKey: this.publicKey,
             recipient,
-            keyBasePath: path.join(import.meta.dirname, '..', 'circuit2', 'transaction2'),
+            keyBasePath: circuitBasePath,
             storage,
             referrer
         })
@@ -190,7 +199,7 @@ export class PrivacyCash {
             encryptionService: this.encryptionService,
             publicKey: this.publicKey,
             recipient,
-            keyBasePath: path.join(import.meta.dirname, '..', 'circuit2', 'transaction2'),
+            keyBasePath: circuitBasePath,
             storage,
             referrer
         })
@@ -279,7 +288,7 @@ export class PrivacyCash {
                 tx.sign([this.keypair])
                 return tx
             },
-            keyBasePath: path.join(import.meta.dirname, '..', 'circuit2', 'transaction2'),
+            keyBasePath: circuitBasePath,
             storage,
             mintAddress
         })
@@ -310,7 +319,7 @@ export class PrivacyCash {
             encryptionService: this.encryptionService,
             publicKey: this.publicKey,
             recipient,
-            keyBasePath: path.join(import.meta.dirname, '..', 'circuit2', 'transaction2'),
+            keyBasePath: circuitBasePath,
             storage,
             mintAddress,
             referrer

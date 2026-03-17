@@ -9,6 +9,7 @@ import { WasmFactory } from '../../lightprotocol-hasher/browser-fat/cjs/index_br
 import bs58 from 'bs58';
 import { withdraw } from './withdraw.js';
 import { LocalStorage } from "node-localstorage";
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,10 @@ const cacheDir = process.env.PRIVACYCASH_CACHE_DIR || path.join(os.tmpdir(), "pr
 const moduleDir = typeof import.meta.dirname === 'string'
     ? import.meta.dirname
     : path.dirname(fileURLToPath(import.meta.url));
-const circuitBasePath = path.join(moduleDir, '..', 'circuit2', 'transaction2');
+const repoCircuitBasePath = path.join(process.cwd(), 'vendor', 'privacycash-sdk', 'circuit2', 'transaction2');
+const moduleCircuitBasePath = path.join(moduleDir, '..', 'circuit2', 'transaction2');
+const circuitBasePath = process.env.PRIVACYCASH_CIRCUIT_BASE_PATH
+    || (existsSync(`${repoCircuitBasePath}.wasm`) ? repoCircuitBasePath : moduleCircuitBasePath);
 let storage = new LocalStorage(cacheDir);
 export class PrivacyCash {
     connection;
