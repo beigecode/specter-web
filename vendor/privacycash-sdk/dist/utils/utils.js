@@ -5,12 +5,51 @@
  * Based on: https://github.com/tornadocash/tornado-nova
  */
 import BN from 'bn.js';
-import * as borsh from 'borsh';
 import { sha256 } from '@ethersproject/sha2';
 import { PublicKey } from '@solana/web3.js';
 import { RELAYER_API_URL, PROGRAM_ID } from './constants.js';
 import { logger } from './logger.js';
 import { getConfig } from '../config.js';
+const I64_MIN = -(1n << 63n);
+const I64_MAX = (1n << 63n) - 1n;
+const U64_MAX = (1n << 64n) - 1n;
+function encodeU32LE(value) {
+    const encoded = Buffer.alloc(4);
+    encoded.writeUInt32LE(value, 0);
+    return encoded;
+}
+function encodeU64LE(value, fieldName) {
+    const bigintValue = BigInt(value.toString());
+    if (bigintValue < 0n || bigintValue > U64_MAX) {
+        throw new Error(`${fieldName} does not fit in u64`);
+    }
+    const encoded = Buffer.alloc(8);
+    let remaining = bigintValue;
+    for (let i = 0; i < 8; i++) {
+        encoded[i] = Number(remaining & 0xffn);
+        remaining >>= 8n;
+    }
+    return encoded;
+}
+function encodeI64LE(value, fieldName) {
+    const bigintValue = BigInt(value.toString());
+    if (bigintValue < I64_MIN || bigintValue > I64_MAX) {
+        throw new Error(`${fieldName} does not fit in i64`);
+    }
+    const normalized = bigintValue < 0n ? (1n << 64n) + bigintValue : bigintValue;
+    return encodeU64LE(normalized, fieldName);
+}
+function encodeVecU8(value) {
+    const encoded = Buffer.from(value);
+    return Buffer.concat([encodeU32LE(encoded.length), encoded]);
+}
+function encodeFixedU8Array(value, length, fieldName) {
+    const encoded = Buffer.from(value);
+    if (encoded.length !== length) {
+        throw new Error(`${fieldName} must be exactly ${length} bytes`);
+    }
+    return encoded;
+}
 /**
  * Calculate deposit fee based on deposit amount and fee rate
  * @param depositAmount Amount being deposited in lamports
@@ -37,7 +76,9 @@ export function mockEncrypt(value) {
     return JSON.stringify(value);
 }
 /**
- * Calculates the hash of ext data using Borsh serialization
+ * Calculates the hash of ext data using the exact Borsh byte layout expected by
+ * the Privacy Cash program. This avoids runtime differences between borsh 0.7
+ * and 2.x in serverless bundles.
  * @param extData External data object containing recipient, amount, encrypted outputs, fee, fee recipient, and mint address
  * @returns The hash as a Uint8Array (32 bytes)
  */
@@ -62,29 +103,23 @@ export function getExtDataHash(extData) {
     const encryptedOutput2 = extData.encryptedOutput2
         ? Buffer.from(extData.encryptedOutput2)
         : Buffer.alloc(0); // Empty buffer if not provided
-    // Define the borsh schema matching the Rust struct
-    const schema = {
-        struct: {
-            recipient: { array: { type: 'u8', len: 32 } },
-            extAmount: 'i64',
-            encryptedOutput1: { array: { type: 'u8' } },
-            encryptedOutput2: { array: { type: 'u8' } },
-            fee: 'u64',
-            feeRecipient: { array: { type: 'u8', len: 32 } },
-            mintAddress: { array: { type: 'u8', len: 32 } },
-        }
-    };
-    const value = {
-        recipient: recipient.toBytes(),
-        extAmount: extAmount, // BN instance - Borsh handles it correctly with i64 type
-        encryptedOutput1: encryptedOutput1,
-        encryptedOutput2: encryptedOutput2,
-        fee: fee, // BN instance - Borsh handles it correctly with u64 type
-        feeRecipient: feeRecipient.toBytes(),
-        mintAddress: mintAddress.toBytes(),
-    };
-    // Serialize with Borsh
-    const serializedData = borsh.serialize(schema, value);
+    // Borsh layout:
+    // recipient: [u8; 32]
+    // extAmount: i64
+    // encryptedOutput1: Vec<u8>
+    // encryptedOutput2: Vec<u8>
+    // fee: u64
+    // feeRecipient: [u8; 32]
+    // mintAddress: [u8; 32]
+    const serializedData = Buffer.concat([
+        encodeFixedU8Array(recipient.toBytes(), 32, 'recipient'),
+        encodeI64LE(extAmount, 'extAmount'),
+        encodeVecU8(encryptedOutput1),
+        encodeVecU8(encryptedOutput2),
+        encodeU64LE(fee, 'fee'),
+        encodeFixedU8Array(feeRecipient.toBytes(), 32, 'feeRecipient'),
+        encodeFixedU8Array(mintAddress.toBytes(), 32, 'mintAddress'),
+    ]);
     // Calculate the SHA-256 hash
     const hashHex = sha256(serializedData);
     // Convert from hex string to Uint8Array
