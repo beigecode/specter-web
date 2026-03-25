@@ -4,9 +4,29 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
-import { Wallet, Menu, X, Download } from 'lucide-react';
+import { Wallet, Menu, X, Download, CreditCard, Zap, Shield, Send, Smartphone, ArrowRightLeft, Lock, Gauge } from 'lucide-react';
 import { WalletDrawer } from '@/src/components/wallet/WalletDrawer';
 import { useWallet as useWebWallet } from '@/src/lib/wallet/WalletContext';
+
+function PumpFunIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M21.89 184.25C-2.02 162.08-3.42 124.73 18.75 100.82L94.76 18.89C116.93-5.02 154.28-6.42 178.18 15.75C202.09 37.92 203.49 75.27 181.32 99.18L105.31 181.12C83.14 205.02 45.79 206.42 21.89 184.25Z" fill="currentColor"/>
+      <path fillRule="evenodd" clipRule="evenodd" d="M140.34 130.23L174.78 93.11C193.6 72.82 192.41 41.11 172.12 22.29C151.83 3.47 120.12 4.66 101.3 24.95L66.87 62.07L140.34 130.23ZM181.32 99.18C203.49 75.27 202.09 37.92 178.18 15.75C154.28-6.42 116.93-5.02 94.76 18.89L54.26 62.55L140.81 142.84L181.32 99.18Z" fill="currentColor" opacity="0.5"/>
+      <path fillRule="evenodd" clipRule="evenodd" d="M25.29 106.89L60.8 68.61L54.26 62.55L18.75 100.82C-3.42 124.73-2.02 162.08 21.89 184.25C45.79 206.42 83.14 205.02 105.31 181.12L140.81 142.84L134.28 136.77L98.77 175.05C79.95 195.34 48.24 196.53 27.95 177.71C7.66 158.89 6.47 127.18 25.29 106.89Z" fill="currentColor" opacity="0.7"/>
+    </svg>
+  );
+}
+
+function ChromeIcon({ className = '' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="3"/>
+      <circle cx="24" cy="24" r="8" fill="currentColor" opacity="0.6"/>
+      <path d="M24 16h16.5M14 30L5.5 15.5M19 33l-2.5 13" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" opacity="0.35"/>
+    </svg>
+  );
+}
 
 const CHROME_WEB_STORE_URL = 'https://chromewebstore.google.com/detail/specter-wallet/mafodfckpfcodcjjiaaedcffkldakjbl';
 const PRIVACY_CASH_AUDITS_URL = 'https://github.com/Privacy-Cash/privacy-cash/tree/main/audits';
@@ -88,7 +108,7 @@ function GhostWriting() {
   const ghostTexts = [
     // Far left, high up
     { 
-      text: "Private by design.", 
+      text: "Tap to pay. Leave no trace.", 
       top: "15%", 
       left: "8%", 
       rotation: -8, 
@@ -209,15 +229,22 @@ function FadeIn({
 function FeatureCard({ 
   title, 
   description,
+  icon: Icon,
   delay = 0
 }: { 
   title: string; 
   description: string;
+  icon?: React.ComponentType<{ className?: string }>;
   delay?: number;
 }) {
   return (
     <FadeIn delay={delay}>
       <div className="p-6 border border-hairline rounded-lg hover:border-muted transition-colors duration-300 group">
+        {Icon && (
+          <div className="w-9 h-9 rounded-lg border border-hairline flex items-center justify-center mb-4 group-hover:border-muted transition-colors">
+            <Icon className="w-4 h-4 text-muted group-hover:text-ink transition-colors" />
+          </div>
+        )}
         <h3 className="font-display text-lg mb-2 group-hover:text-white transition-colors">
           {title}
         </h3>
@@ -476,7 +503,7 @@ export default function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.3 }}
           >
-            Deploy without<br />leaving a trail.
+            Earn, spend, deploy.<br />Leave no trace.
           </motion.h1>
 
           <motion.p 
@@ -485,9 +512,10 @@ export default function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.4 }}
           >
-            Specter is a privacy-first execution layer for Solana creators.
-            Fund wallets, deploy tokens, and launch on Pump.fun—without
-            exposing your source wallet, strategy, or identity.
+            Specter is a privacy-first toolkit for Solana.
+            Launch tokens on Pump.fun without exposing your wallet.
+            Spend SOL with instant NO-KYC cards via Apple&nbsp;Pay.
+            Share funds through untraceable claim links.
           </motion.p>
 
           <motion.div 
@@ -517,9 +545,9 @@ export default function LandingPage() {
             transition={{ duration: 0.8, delay: 0.8 }}
           >
             <p className="font-mono">
-              No mixers. No bridges. No off-chain gymnastics.
+              No KYC. No mixers. No identity exposure.
             </p>
-            <p className="mt-1">Just cryptography.</p>
+            <p className="mt-1">Just cryptography and instant cards.</p>
           </motion.div>
         </div>
 
@@ -550,9 +578,9 @@ export default function LandingPage() {
             </p>
           </FadeIn>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
-            {['Your funding wallet', 'Your deployer', 'Your trades', 'Your timing'].map((item, i) => (
-              <FadeIn key={item} delay={0.1 + i * 0.1}>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-12">
+            {['Your funding wallet', 'Your deployer', 'Your trades', 'Your timing', 'Your off-ramps', 'Your real identity'].map((item, i) => (
+              <FadeIn key={item} delay={0.1 + i * 0.08}>
                 <div className="p-4 border border-hairline rounded text-center">
                   <p className="font-mono text-sm text-muted">{item}</p>
                 </div>
@@ -561,13 +589,17 @@ export default function LandingPage() {
           </div>
 
           <FadeIn delay={0.3}>
-            <div className="p-6 border border-hairline rounded-lg bg-hairline/20">
+            <div className="p-6 border border-hairline rounded-lg bg-hairline/20 space-y-4">
               <p className="text-center text-muted leading-relaxed">
                 One successful launch turns your wallet into a permanent target—
                 <span className="text-ink"> scraped, tracked, and front-run forever.</span>
               </p>
-              <p className="text-center mt-4 font-display text-lg">
-                Transparency became surveillance.
+              <p className="text-center text-muted leading-relaxed">
+                Want to spend your earnings? Every exchange and card provider
+                demands KYC—<span className="text-ink">linking your on-chain identity to your real name.</span>
+              </p>
+              <p className="text-center mt-2 font-display text-lg">
+                Transparency became surveillance. Off-ramps became identity traps.
               </p>
             </div>
           </FadeIn>
@@ -588,19 +620,20 @@ export default function LandingPage() {
           <FadeIn delay={0.1}>
             <p className="text-xl text-center mb-8">
               Specter introduces native, zero-knowledge privacy<br />
-              to Solana workflows.
+              to every stage of your Solana workflow.
             </p>
           </FadeIn>
 
           <FadeIn delay={0.2}>
             <p className="text-muted text-center leading-relaxed mb-12">
-              Instead of broadcasting intent, Specter lets you act through
-              shielded value flows that break transaction graphs at the protocol level.
+              Deploy tokens through shielded wallets. Spend earnings with instant
+              NO-KYC cards. Share SOL through untraceable claim links.
+              All powered by ZK proofs that break transaction graphs at the protocol level.
             </p>
           </FadeIn>
 
           <FadeIn delay={0.3}>
-            <div className="grid md:grid-cols-2 gap-6">
+            <div className="grid md:grid-cols-3 gap-6">
               <div className="p-6 border border-hairline rounded-lg">
                 <p className="text-muted text-sm mb-2">To the chain</p>
                 <p className="font-display text-lg">Everything looks normal.</p>
@@ -608,6 +641,10 @@ export default function LandingPage() {
               <div className="p-6 border border-hairline rounded-lg">
                 <p className="text-muted text-sm mb-2">To observers</p>
                 <p className="font-display text-lg">Nothing connects.</p>
+              </div>
+              <div className="p-6 border border-hairline rounded-lg">
+                <p className="text-muted text-sm mb-2">To KYC gatekeepers</p>
+                <p className="font-display text-lg">You don&apos;t exist.</p>
               </div>
             </div>
           </FadeIn>
@@ -618,50 +655,84 @@ export default function LandingPage() {
 
       {/* How It Works Section */}
       <section className="py-24 px-6">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-5xl mx-auto">
           <FadeIn>
             <h2 className="font-display text-3xl md:text-4xl mb-4 text-center">
               How It Works
             </h2>
-            <p className="text-muted text-center mb-12">High-level overview</p>
+            <p className="text-muted text-center mb-16">Three pillars, one privacy layer</p>
           </FadeIn>
 
-          <div className="space-y-8">
-            <StepCard 
-              number={1}
-              title="Shield SOL into a private pool"
-              description="Your funds enter a shielded state, breaking the link to your source wallet."
-              delay={0.1}
-            />
-            <StepCard 
-              number={2}
-              title="Generate an ephemeral deployer wallet"
-              description="A fresh, untraceable wallet is created in your browser."
-              delay={0.2}
-            />
-            <StepCard 
-              number={3}
-              title="Unshield privately into that wallet"
-              description="Zero-knowledge proofs verify ownership without revealing the source."
-              delay={0.3}
-            />
-            <StepCard 
-              number={4}
-              title="Launch on Pump.fun"
-              description="Deploy your token with no visible funding path back to you."
-              delay={0.4}
-            />
+          <div className="grid md:grid-cols-3 gap-8 md:gap-12">
+            {/* Deploy Flow */}
+            <FadeIn delay={0.1}>
+              <div className="space-y-6">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 rounded-full border border-hairline flex items-center justify-center">
+                    <Zap className="w-4 h-4 text-muted" />
+                  </div>
+                  <h3 className="font-display text-xl">Deploy</h3>
+                </div>
+                <div className="space-y-5">
+                  <StepCard number={1} title="Shield SOL" description="Funds enter a ZK-shielded pool, breaking the link to your source wallet." />
+                  <StepCard number={2} title="Fresh deployer" description="An ephemeral, untraceable wallet is generated in your browser." />
+                  <StepCard number={3} title="Unshield privately" description="ZK proofs verify ownership without revealing the source." />
+                  <StepCard number={4} title="Launch on Pump.fun" description="Deploy your token with no visible funding path back to you." />
+                </div>
+                <div className="p-4 border border-hairline rounded-lg">
+                  <p className="text-muted text-xs leading-relaxed text-center">
+                    Your main wallet never touches the deployer. <span className="text-ink">Your launch stays yours.</span>
+                  </p>
+                </div>
+              </div>
+            </FadeIn>
+
+            {/* Spend Flow */}
+            <FadeIn delay={0.2}>
+              <div className="space-y-6">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 rounded-full border border-hairline flex items-center justify-center">
+                    <CreditCard className="w-4 h-4 text-muted" />
+                  </div>
+                  <h3 className="font-display text-xl">Spend</h3>
+                </div>
+                <div className="space-y-5">
+                  <StepCard number={1} title="Top up from Specter" description="Move SOL from your shielded balance into the card module—no KYC, no exchange." />
+                  <StepCard number={2} title="Instant virtual card" description="Issue a Visa or Mastercard in seconds. No identity verification required." />
+                  <StepCard number={3} title="Add to Apple Pay" description="Load your card into Apple Pay or Google Pay with one tap." />
+                  <StepCard number={4} title="Tap to pay anywhere" description="Spend at any merchant that accepts cards. Zero link to your on-chain wallet." />
+                </div>
+                <div className="p-4 border border-hairline rounded-lg">
+                  <p className="text-muted text-xs leading-relaxed text-center">
+                    Earn on Solana, keep privacy, <span className="text-ink">tap-to-pay like a normal human.</span>
+                  </p>
+                </div>
+              </div>
+            </FadeIn>
+
+            {/* Share Flow */}
+            <FadeIn delay={0.3}>
+              <div className="space-y-6">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 rounded-full border border-hairline flex items-center justify-center">
+                    <Send className="w-4 h-4 text-muted" />
+                  </div>
+                  <h3 className="font-display text-xl">Share</h3>
+                </div>
+                <div className="space-y-5">
+                  <StepCard number={1} title="Create a claim link" description="Fund a shareable link with SOL from Specter Wallet." />
+                  <StepCard number={2} title="Send to anyone" description="Share the link on X, Telegram, or DM. No wallet address needed." />
+                  <StepCard number={3} title="Recipient claims" description="They open the link and receive SOL—no prior wallet setup required." />
+                  <StepCard number={4} title="Auto-shield" description="Claimed funds are automatically deposited into the privacy pool." />
+                </div>
+                <div className="p-4 border border-hairline rounded-lg">
+                  <p className="text-muted text-xs leading-relaxed text-center">
+                    Viral onboarding with <span className="text-ink">built-in privacy from day one.</span>
+                  </p>
+                </div>
+              </div>
+            </FadeIn>
           </div>
-
-          <FadeIn delay={0.5}>
-            <div className="mt-12 p-6 border border-hairline rounded-lg text-center">
-              <p className="text-muted text-sm leading-relaxed">
-                Your main wallet never touches the deployer.<br />
-                Your deployer has no history.<br />
-                <span className="text-ink">Your launch stays yours.</span>
-              </p>
-            </div>
-          </FadeIn>
         </div>
       </section>
 
@@ -669,7 +740,7 @@ export default function LandingPage() {
 
       {/* Features Section */}
       <section className="py-24 px-6">
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-5xl mx-auto">
           <FadeIn>
             <h2 className="font-display text-3xl md:text-4xl mb-4 text-center">
               What Makes Specter Different
@@ -681,34 +752,58 @@ export default function LandingPage() {
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             <FeatureCard
-              title="Pump.fun-native"
-              description="Built specifically for Solana's creator economy—not a generic privacy add-on."
+              icon={CreditCard}
+              title="Instant NO-KYC Cards"
+              description="Issue virtual Visa & Mastercard debit cards in seconds. No identity verification, no exchange account, no paper trail."
               delay={0.1}
             />
             <FeatureCard
-              title="Zero-knowledge execution"
-              description="Uses cryptographic proofs to hide ownership, amounts, and flow—not heuristics."
+              icon={Smartphone}
+              title="Apple Pay & Google Pay"
+              description="Add your Specter card to Apple Pay or Google Pay and tap to spend SOL earnings at any merchant, anywhere."
               delay={0.15}
             />
             <FeatureCard
-              title="Multi-vector privacy"
-              description="Value can be merged, split, and redirected in a single proof, destroying pattern analysis."
+              icon={PumpFunIcon}
+              title="Pump.fun-Native Launches"
+              description="Built specifically for Solana's creator economy. Deploy tokens with no visible link between your main wallet and the deployer."
               delay={0.2}
             />
             <FeatureCard
-              title="No trust assumptions"
-              description="No admin keys. No custody. No permissions. What you deploy is what runs."
+              icon={Shield}
+              title="Zero-Knowledge Execution"
+              description="Uses cryptographic proofs to hide ownership, amounts, and flow—not heuristics or mixers."
               delay={0.25}
             />
             <FeatureCard
-              title="Solana speed"
-              description="Privacy without sacrificing 400ms blocks or UX."
+              icon={Send}
+              title="Claim Links"
+              description="Share SOL with anyone through untraceable links. Recipients claim without a wallet—funds auto-shield on arrival."
               delay={0.3}
             />
             <FeatureCard
-              title="Client-side secrets"
-              description="Your keys and proofs never leave your browser. True self-custody."
+              icon={ArrowRightLeft}
+              title="Shielded Top-Ups"
+              description="Fund your card directly from your shielded balance. The spending path is disconnected from your on-chain identity."
               delay={0.35}
+            />
+            <FeatureCard
+              icon={ChromeIcon}
+              title="Specter Wallet Extension"
+              description="A Chrome extension with built-in privacy. Manage cards, claims, and shielded balances without leaving your browser."
+              delay={0.4}
+            />
+            <FeatureCard
+              icon={Lock}
+              title="No Trust Assumptions"
+              description="No admin keys. No custody. No permissions. Client-side secrets—your keys and proofs never leave your browser."
+              delay={0.45}
+            />
+            <FeatureCard
+              icon={Gauge}
+              title="Solana Speed"
+              description="Full privacy without sacrificing 400ms blocks. Shield, spend, and deploy at the speed of Solana."
+              delay={0.5}
             />
           </div>
         </div>
@@ -730,9 +825,11 @@ export default function LandingPage() {
               'Token creators launching on Pump.fun',
               'Builders who don\'t want their roadmap public',
               'Traders protecting strategy and capital',
+              'Anyone who wants to spend SOL without KYC',
+              'Earners who need a private off-ramp to fiat',
               'Anyone tired of turning wallets into identities',
             ].map((item, i) => (
-              <FadeIn key={i} delay={i * 0.1}>
+              <FadeIn key={i} delay={i * 0.08}>
                 <div className="p-4 border border-hairline rounded flex items-center gap-3">
                   <div className="w-1.5 h-1.5 rounded-full bg-muted" />
                   <p className="text-sm">{item}</p>
@@ -741,9 +838,9 @@ export default function LandingPage() {
             ))}
           </div>
 
-          <FadeIn delay={0.4}>
+          <FadeIn delay={0.5}>
             <p className="text-center mt-12 text-muted">
-              If you operate in the trenches, <span className="text-ink">Specter is for you.</span>
+              If you earn on Solana and want to keep it private, <span className="text-ink">Specter is for you.</span>
             </p>
           </FadeIn>
         </div>
@@ -785,10 +882,10 @@ export default function LandingPage() {
 
           <FadeIn delay={0.1}>
             <h2 className="font-display text-4xl md:text-5xl mb-4">
-              Launch like a ghost.
+              Launch, spend, share—like a ghost.
             </h2>
-            <p className="text-2xl text-muted mb-12">
-              
+            <p className="text-lg text-muted mb-12 max-w-xl mx-auto leading-relaxed">
+              Deploy tokens. Tap to pay with instant cards. Share SOL through untraceable links. All without exposing your identity.
             </p>
           </FadeIn>
 

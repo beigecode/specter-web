@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Specter Wallet",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Privacy-first Solana wallet. Shield your transactions, claim tokens privately.",
   
   "author": "Specter Wallet Team",

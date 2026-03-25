@@ -82,9 +82,14 @@ let starpaySettings: StarpaySettings = {
 // Network configurations
 type Network = 'mainnet' | 'devnet';
 
+const MAINNET_RPC_URL = 'https://mainnet.helius-rpc.com/?api-key=812207b6-9bc7-43f8-9ea9-080a26e539b3';
+const LEGACY_MAINNET_RPC_URLS = new Set([
+  'https://api.mainnet-beta.solana.com',
+]);
+
 const NETWORKS: Record<Network, { rpcUrl: string; explorerUrl: string }> = {
   mainnet: {
-    rpcUrl: 'https://api.mainnet-beta.solana.com',
+    rpcUrl: MAINNET_RPC_URL,
     explorerUrl: 'https://explorer.solana.com',
   },
   devnet: {
@@ -113,8 +118,19 @@ let settings: Settings = {
 // Load settings on startup with error handling
 chrome.storage.local.get([SETTINGS_KEY, STARPAY_KEY], (result) => {
   try {
+    let shouldPersistSettings = false;
+
     if (result[SETTINGS_KEY]) {
       settings = { ...settings, ...result[SETTINGS_KEY] };
+
+      // Migrate older installs that still point at the previous public mainnet RPC.
+      if (
+        settings.network === 'mainnet' &&
+        LEGACY_MAINNET_RPC_URLS.has(settings.rpcEndpoint)
+      ) {
+        settings.rpcEndpoint = NETWORKS.mainnet.rpcUrl;
+        shouldPersistSettings = true;
+      }
     }
     if (result[STARPAY_KEY]) {
       const storedSettings = { ...starpaySettings, ...result[STARPAY_KEY] };
@@ -122,6 +138,14 @@ chrome.storage.local.get([SETTINGS_KEY, STARPAY_KEY], (result) => {
         ...storedSettings,
         apiKey: storedSettings.apiKey || SERVER_MANAGED_STARPAY_KEY,
       };
+    }
+
+    if (shouldPersistSettings) {
+      chrome.storage.local.set({ [SETTINGS_KEY]: settings }, () => {
+        if (chrome.runtime.lastError) {
+          console.error('Failed to persist migrated settings:', chrome.runtime.lastError);
+        }
+      });
     }
   } catch (error) {
     console.error('Failed to load settings:', error);

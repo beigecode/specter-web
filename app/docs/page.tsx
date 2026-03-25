@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { GhostWriting } from '@/src/components/GhostWriting';
 import { 
   ArrowLeft, 
@@ -19,10 +19,11 @@ import {
   ChevronRight,
   Copy,
   Check,
-  ExternalLink
+  ExternalLink,
+  Menu,
+  X
 } from 'lucide-react';
 
-// Specter Logo component
 function SpecterLogo({ size = 24 }: { size?: number }) {
   return (
     <Image
@@ -35,7 +36,15 @@ function SpecterLogo({ size = 24 }: { size?: number }) {
   );
 }
 
-// Code block component with copy
+const SECTIONS = [
+  { id: 'manifesto', label: 'A Return to Privacy', icon: Book },
+  { id: 'quickstart', label: 'Quick Start', icon: Zap },
+  { id: 'architecture', label: 'Architecture', icon: Layers },
+  { id: 'sdk', label: 'SDK Reference', icon: Code },
+  { id: 'api', label: 'API Reference', icon: Terminal },
+  { id: 'security', label: 'Security Model', icon: Shield },
+] as const;
+
 function CodeBlock({ 
   code, 
   language = 'typescript',
@@ -80,29 +89,20 @@ function CodeBlock({
   );
 }
 
-// Navigation sidebar
-function DocsSidebar({ activeSection, onSectionChange }: { 
+function SidebarContent({ activeSection, onSectionChange }: { 
   activeSection: string; 
   onSectionChange: (section: string) => void;
 }) {
-  const sections = [
-    { id: 'manifesto', label: 'A Return to Privacy', icon: Book },
-    { id: 'quickstart', label: 'Quick Start', icon: Zap },
-    { id: 'architecture', label: 'Architecture', icon: Layers },
-    { id: 'sdk', label: 'SDK Reference', icon: Code },
-    { id: 'api', label: 'API Reference', icon: Terminal },
-    { id: 'security', label: 'Security Model', icon: Shield },
-  ];
-
   return (
-    <aside className="w-64 border-r border-hairline p-6 sticky top-0 h-screen overflow-y-auto">
-      <Link href="/" className="flex items-center gap-2 mb-8 group">
+    <>
+      <Link href="/" className="flex items-center gap-2 mb-1 group">
         <SpecterLogo size={28} />
         <span className="font-display text-lg">Specter</span>
       </Link>
+      <p className="text-[11px] uppercase tracking-[0.2em] text-muted mb-8 ml-[36px]">Documentation</p>
       
       <nav className="space-y-1">
-        {sections.map(({ id, label, icon: Icon }) => (
+        {SECTIONS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             onClick={() => onSectionChange(id)}
@@ -112,13 +112,13 @@ function DocsSidebar({ activeSection, onSectionChange }: {
                 : 'text-muted hover:text-ink hover:bg-hairline/50'
             }`}
           >
-            <Icon className="w-4 h-4" />
+            <Icon className="w-4 h-4 flex-shrink-0" />
             {label}
           </button>
         ))}
       </nav>
 
-      <div className="mt-8 pt-8 border-t border-hairline">
+      <div className="mt-8 pt-8 border-t border-hairline space-y-2">
         <Link
           href="/wizard"
           className="flex items-center gap-2 px-3 py-2.5 bg-ink text-paper rounded-lg text-sm font-medium hover:bg-ink/90 transition-colors"
@@ -126,229 +126,261 @@ function DocsSidebar({ activeSection, onSectionChange }: {
           <Zap className="w-4 h-4" />
           Launch App
         </Link>
+        <Link
+          href="/"
+          className="flex items-center gap-2 px-3 py-2.5 text-muted rounded-lg text-sm hover:text-ink hover:bg-hairline/50 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Home
+        </Link>
       </div>
+    </>
+  );
+}
+
+function DocsSidebar({ activeSection, onSectionChange }: { 
+  activeSection: string; 
+  onSectionChange: (section: string) => void;
+}) {
+  return (
+    <aside className="hidden lg:block w-64 flex-shrink-0 border-r border-hairline p-6 sticky top-0 h-screen overflow-y-auto">
+      <SidebarContent activeSection={activeSection} onSectionChange={onSectionChange} />
     </aside>
   );
 }
 
-// Manifesto Section
+function MobileDocNav({ activeSection, onSectionChange }: {
+  activeSection: string;
+  onSectionChange: (section: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = SECTIONS.find(s => s.id === activeSection);
+
+  return (
+    <div className="lg:hidden sticky top-0 z-40 bg-paper/90 backdrop-blur-sm border-b border-hairline">
+      <div className="flex items-center justify-between px-4 py-3">
+        <Link href="/" className="flex items-center gap-2">
+          <SpecterLogo size={24} />
+          <span className="font-display text-base">Docs</span>
+        </Link>
+
+        <button
+          onClick={() => setOpen(!open)}
+          className="flex items-center gap-2 px-3 py-1.5 text-sm border border-hairline rounded-lg hover:bg-hairline/50 transition-colors"
+        >
+          {current && (
+            <>
+              <current.icon className="w-4 h-4 text-muted" />
+              <span className="text-muted max-w-[140px] truncate">{current.label}</span>
+            </>
+          )}
+          {open ? <X className="w-4 h-4 ml-1" /> : <Menu className="w-4 h-4 ml-1" />}
+        </button>
+      </div>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden border-t border-hairline"
+          >
+            <div className="p-4">
+              <SidebarContent
+                activeSection={activeSection}
+                onSectionChange={(id) => {
+                  onSectionChange(id);
+                  setOpen(false);
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 function ManifestoSection() {
   return (
-    <div className="prose prose-invert max-w-none">
+    <div className="max-w-none">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <h1 className="text-4xl font-display mb-2">A Return to Privacy on Solana</h1>
-        <p className="text-muted text-xl mb-12">The philosophy and purpose behind Specter.</p>
+        <div className="mb-16">
+          <p className="text-[11px] uppercase tracking-[0.25em] text-muted mb-3">Manifesto</p>
+          <h1 className="text-4xl md:text-5xl font-display mb-4 leading-tight">A Return to Privacy<br />on Solana</h1>
+          <p className="text-muted text-lg max-w-xl">The philosophy behind Specter — why privacy matters, how it works, and what it enables for creators and earners on Solana.</p>
+        </div>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">I. The World Before</h2>
-          <p className="text-muted leading-relaxed mb-4">In the beginning, Solana promised freedom.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Speed without friction.<br />
-            Markets without gatekeepers.<br />
-            Creation without permission.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">And for a time, it delivered.</p>
-          <p className="text-muted leading-relaxed mb-4">But as the ecosystem grew, something subtle shifted.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Every wallet became a ledger of intent.<br />
-            Every transaction became a confession.<br />
-            Every creator left footprints they could never erase.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">What began as transparency hardened into surveillance.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            To launch was to reveal.<br />
-            To succeed was to be mapped.<br />
-            To build was to become predictable.
-          </p>
-          <p className="text-ink font-medium">Solana became fast — but exposed.</p>
-        </section>
+        <div className="space-y-16">
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">I</span>
+              <h2 className="text-2xl font-display text-ink">The World Before</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>In the beginning, Solana promised freedom — speed without friction, markets without gatekeepers, creation without permission. And for a time, it delivered.</p>
+              <blockquote className="pl-5 border-l-2 border-hairline py-1 space-y-1">
+                <p>Every wallet became a ledger of intent.</p>
+                <p>Every transaction became a confession.</p>
+                <p>Every creator left footprints they could never erase.</p>
+              </blockquote>
+              <p>What began as transparency hardened into surveillance. To launch was to reveal. To succeed was to be mapped. To build was to become predictable.</p>
+              <p className="text-ink font-medium">Solana became fast — but exposed.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">II. The Call</h2>
-          <p className="text-muted leading-relaxed mb-4">For builders in the trenches, the problem became impossible to ignore.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            A single successful launch burned an identity forever.<br />
-            Capital sources were traced.<br />
-            Deployers were clustered.<br />
-            Strategies were copied before they could mature.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">Privacy wasn&apos;t missing because it was unwanted.<br />It was missing because it was <span className="text-ink">hard</span>.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Hard to build without bridges.<br />
-            Hard to build without trust.<br />
-            Hard to build without breaking composability.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">And so creators adapted — poorly.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Burner wallets.<br />
-            Manual fund shuffling.<br />
-            Off-chain workarounds.<br />
-            Opaque rituals that added risk without certainty.
-          </p>
-          <p className="text-ink font-medium">The system was asking for something better.</p>
-        </section>
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">II</span>
+              <h2 className="text-2xl font-display text-ink">The Call</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>For builders in the trenches, the problem became impossible to ignore. A single successful launch burned an identity forever. Capital sources were traced. Deployers were clustered. Strategies were copied before they could mature.</p>
+              <p>Privacy wasn&apos;t missing because it was unwanted — it was missing because it was <span className="text-ink">hard</span>. Hard to build without bridges, without trust, without breaking composability.</p>
+              <blockquote className="pl-5 border-l-2 border-hairline py-1 space-y-1">
+                <p>Burner wallets. Manual fund shuffling.</p>
+                <p>Off-chain workarounds. Opaque rituals.</p>
+                <p>Risk without certainty.</p>
+              </blockquote>
+              <p>And when you finally wanted to <em>spend</em> your earnings, every off-ramp demanded your name, your face, your documents — permanently tying your on-chain wealth to your real-world identity.</p>
+              <p className="text-ink font-medium">The system was asking for something better.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">III. The Threshold</h2>
-          <p className="text-muted leading-relaxed mb-4">Specter begins at that threshold.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Not as a mixer.<br />
-            Not as an obfuscation trick.<br />
-            Not as a bolt-on privacy tool.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">But as a <span className="text-ink font-medium">shielded execution layer</span>, native to Solana, designed for how creators actually operate.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Specter does not hide actions.<br />
-            It severs intent from identity.<br /><br />
-            It does not slow the chain.<br />
-            It moves with it.<br /><br />
-            It does not ask for trust.<br />
-            It replaces trust with proof.
-          </p>
-          <p className="text-ink font-medium">Crossing into Specter means leaving the glass wallet behind.</p>
-        </section>
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">III</span>
+              <h2 className="text-2xl font-display text-ink">The Threshold</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>Specter begins at that threshold. Not as a mixer. Not as an obfuscation trick. But as a <span className="text-ink font-medium">shielded execution layer</span>, native to Solana, designed for how creators actually operate.</p>
+              <div className="grid sm:grid-cols-3 gap-4 my-6">
+                <div className="p-4 border border-hairline rounded-lg">
+                  <p className="text-xs text-muted mb-1">Intent</p>
+                  <p className="text-ink text-sm font-medium">Severed from identity</p>
+                </div>
+                <div className="p-4 border border-hairline rounded-lg">
+                  <p className="text-xs text-muted mb-1">Speed</p>
+                  <p className="text-ink text-sm font-medium">Moves with the chain</p>
+                </div>
+                <div className="p-4 border border-hairline rounded-lg">
+                  <p className="text-xs text-muted mb-1">Trust</p>
+                  <p className="text-ink text-sm font-medium">Replaced with proof</p>
+                </div>
+              </div>
+              <p className="text-ink font-medium">Crossing into Specter means leaving the glass wallet behind.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">IV. The Descent</h2>
-          <p className="text-muted leading-relaxed mb-4">Under the surface, Specter introduces a second reality.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            A private layer where value exists as notes, not balances.<br />
-            Where ownership is proven without being revealed.<br />
-            Where flows can be reshaped, merged, or redirected without leaving a trail.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">This is where transparency ends — and integrity begins.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Every movement is accounted for.<br />
-            Every transfer conserves value.<br />
-            Nothing is created, nothing is lost.
-          </p>
-          <p className="text-ink font-medium">But nothing is exposed.</p>
-        </section>
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">IV</span>
+              <h2 className="text-2xl font-display text-ink">The Descent</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>Under the surface, Specter introduces a second reality — a private layer where value exists as notes, not balances. Where ownership is proven without being revealed. Where flows can be reshaped, merged, or redirected without leaving a trail.</p>
+              <blockquote className="pl-5 border-l-2 border-hairline py-1 space-y-1">
+                <p>Every movement is accounted for.</p>
+                <p>Every transfer conserves value.</p>
+                <p>Nothing is created, nothing is lost.</p>
+              </blockquote>
+              <p className="text-ink font-medium">But nothing is exposed.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">V. The Ordeal</h2>
-          <p className="text-muted leading-relaxed mb-4">The hardest part was not hiding value.</p>
-          <p className="text-ink font-medium mb-4">It was hiding structure.</p>
-          <p className="text-muted leading-relaxed mb-4">Most systems fail here.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            They hide amounts but leak patterns.<br />
-            They hide addresses but expose timing.<br />
-            They reduce privacy to a single input and a single output.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">Specter breaks this limitation.</p>
-          <p className="text-muted leading-relaxed mb-4">Through <span className="text-ink font-medium">multi-vector privacy</span>, value can be consumed, split, merged, and redirected inside a single cryptographic proof.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            What appears on-chain is flat and unremarkable.<br />
-            What happens beneath is fluid and expressive.
-          </p>
-          <p className="text-ink font-medium">This is privacy not just of assets — but of strategy.</p>
-        </section>
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">V</span>
+              <h2 className="text-2xl font-display text-ink">The Ordeal</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>The hardest part was not hiding value. <span className="text-ink font-medium">It was hiding structure.</span> Most systems fail here — they hide amounts but leak patterns, hide addresses but expose timing, reduce privacy to a single input and a single output.</p>
+              <p>Through <span className="text-ink font-medium">multi-vector privacy</span>, value can be consumed, split, merged, and redirected inside a single cryptographic proof. What appears on-chain is flat and unremarkable. What happens beneath is fluid and expressive.</p>
+              <p className="text-ink font-medium">This is privacy not just of assets — but of strategy.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">VI. The Reward</h2>
-          <p className="text-muted leading-relaxed mb-4">For creators, the reward is simple and profound.</p>
-          <p className="text-ink font-medium text-xl mb-4">You can launch without being seen.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            A fresh deployer wallet, born without history.<br />
-            Privately funded.<br />
-            Unlinked to your capital.<br />
-            Free to act without inheritance.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">Pump.fun launches look ordinary.<br />But nothing leads back to you.</p>
-          <p className="text-ink font-medium">Your success no longer paints a target.</p>
-        </section>
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">VI</span>
+              <h2 className="text-2xl font-display text-ink">The Reward</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p className="text-ink font-display text-xl">You can launch without being seen. You can spend without being traced.</p>
+              <blockquote className="pl-5 border-l-2 border-hairline py-1 space-y-1">
+                <p>A fresh deployer wallet, born without history. Privately funded. Unlinked to your capital.</p>
+                <p>An instant debit card, loaded from your shielded balance. No KYC. No exchange. Apple&nbsp;Pay ready.</p>
+              </blockquote>
+              <p>Pump.fun launches look ordinary. Card purchases look ordinary. But nothing leads back to you.</p>
+              <p className="text-ink font-medium">Your success no longer paints a target.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">VII. The Return</h2>
-          <p className="text-muted leading-relaxed mb-4">Specter does not isolate itself from Solana.</p>
-          <p className="text-ink font-medium mb-4">It returns privacy to the ecosystem.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Transactions still settle on Solana.<br />
-            Programs remain composable.<br />
-            Performance remains intact.<br />
-            Verification remains on-chain.
-          </p>
-          <p className="text-muted leading-relaxed">Specter doesn&apos;t ask Solana to change.</p>
-          <p className="text-ink font-medium">It simply completes it.</p>
-        </section>
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">VII</span>
+              <h2 className="text-2xl font-display text-ink">The System</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>At its core, Specter is a <span className="text-ink">zero-knowledge shielded value layer</span>.</p>
+              <div className="bg-hairline/30 border border-hairline rounded-lg p-6 my-2">
+                <h4 className="text-[11px] uppercase tracking-[0.2em] text-muted mb-4">Cryptographic Primitives</h4>
+                <div className="grid sm:grid-cols-2 gap-y-2.5 gap-x-6 text-sm">
+                  {[
+                    ['Pedersen commitments', 'blind value'],
+                    ['Sparse Merkle trees', 'commit state'],
+                    ['Nullifiers', 'prevent reuse'],
+                    ['Poseidon hashing', 'circuit efficiency'],
+                    ['Groth16 proofs', 'constant-time verification'],
+                    ['Client-side generation', 'sovereignty'],
+                  ].map(([name, purpose]) => (
+                    <div key={name} className="flex items-center gap-2">
+                      <div className="w-1 h-1 bg-ink rounded-full flex-shrink-0" />
+                      <span><span className="text-ink">{name}</span> — {purpose}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <p>The chain verifies correctness. The client retains secrets. The network learns nothing it shouldn&apos;t.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">VIII. The System</h2>
-          <p className="text-muted leading-relaxed mb-4">At its core, Specter is a <span className="text-ink">zero-knowledge shielded value layer</span>.</p>
-          <div className="bg-hairline/30 border border-hairline rounded-lg p-6 my-6">
-            <h4 className="text-sm font-medium text-ink mb-4">Cryptographic Primitives</h4>
-            <ul className="space-y-2 text-muted">
-              <li className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-ink rounded-full" />
-                <span><span className="text-ink">Pedersen commitments</span> to blind value</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-ink rounded-full" />
-                <span><span className="text-ink">Sparse Merkle trees</span> to commit state</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-ink rounded-full" />
-                <span><span className="text-ink">Nullifiers</span> to prevent reuse</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-ink rounded-full" />
-                <span><span className="text-ink">Poseidon hashing</span> for circuit efficiency</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-ink rounded-full" />
-                <span><span className="text-ink">Groth16 proofs</span> for constant-time verification</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-ink rounded-full" />
-                <span><span className="text-ink">Client-side proof generation</span> for sovereignty</span>
-              </li>
-            </ul>
-          </div>
-          <p className="text-muted leading-relaxed">The chain verifies correctness.<br />The client retains secrets.<br />The network learns nothing it shouldn&apos;t.</p>
-        </section>
+          <section>
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">VIII</span>
+              <h2 className="text-2xl font-display text-ink">The Path Forward</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>Specter was built first for launchpad privacy and discreet spending. But it does not end there.</p>
+              <blockquote className="pl-5 border-l-2 border-hairline py-1 space-y-1">
+                <p>Shielded treasury operations. Private liquidity staging.</p>
+                <p>Confidential multi-step execution. Composable privacy primitives.</p>
+              </blockquote>
+              <p className="text-ink font-medium">This is the beginning of a private Solana — not a fork, not a sidechain, but a layer that belongs.</p>
+            </div>
+          </section>
 
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">IX. The Path Forward</h2>
-          <p className="text-muted leading-relaxed mb-4">Specter was built first for launchpad privacy.</p>
-          <p className="text-muted leading-relaxed mb-4">But it does not end there.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            Shielded treasury operations.<br />
-            Private liquidity staging.<br />
-            Confidential multi-step execution.<br />
-            Composable privacy primitives.
-          </p>
-          <p className="text-ink font-medium">This is the beginning of a private Solana — not a fork, not a sidechain, but a layer that belongs.</p>
-        </section>
-
-        <section className="mb-12">
-          <h2 className="text-2xl font-display text-ink mb-4">X. The Meaning</h2>
-          <p className="text-muted leading-relaxed mb-4">Privacy is not an escape.</p>
-          <p className="text-ink font-medium text-xl mb-4">It is a return.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-hairline">
-            A return to asymmetric advantage.<br />
-            A return to experimentation without punishment.<br />
-            A return to building without being watched.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">Specter does not promise invisibility.</p>
-          <p className="text-ink font-medium text-xl">It promises agency.</p>
-        </section>
-
-        <section className="mb-12 bg-hairline/30 border border-hairline rounded-xl p-8">
-          <h2 className="text-2xl font-display text-ink mb-4">Epilogue</h2>
-          <p className="text-muted leading-relaxed mb-4">Every network matures in stages.</p>
-          <p className="text-muted leading-relaxed mb-4 pl-4 border-l-2 border-ink">
-            First, speed.<br />
-            Then, scale.<br />
-            Then, control.<br /><br />
-            And finally — <span className="text-ink font-medium">privacy</span>.
-          </p>
-          <p className="text-muted leading-relaxed mb-4">Specter is that final step.</p>
-          <p className="text-ink font-display text-2xl">Launch without leaving a trail.</p>
-        </section>
+          <section className="bg-hairline/20 border border-hairline rounded-xl p-8">
+            <div className="flex items-baseline gap-4 mb-6">
+              <span className="font-mono text-xs text-muted">&bull;</span>
+              <h2 className="text-2xl font-display text-ink">Epilogue</h2>
+            </div>
+            <div className="ml-8 space-y-4 text-muted leading-relaxed">
+              <p>Every network matures in stages.</p>
+              <blockquote className="pl-5 border-l-2 border-ink py-1">
+                <p>First, speed. Then, scale. Then, control.</p>
+                <p>And finally — <span className="text-ink font-medium">privacy</span>.</p>
+              </blockquote>
+              <p>Specter is that final step.</p>
+              <p className="text-ink font-display text-2xl pt-2">Earn, spend, deploy — leave no trace.</p>
+            </div>
+          </section>
+        </div>
       </motion.div>
     </div>
   );
@@ -1008,11 +1040,14 @@ export default function DocsPage() {
   return (
     <>
       <GhostWriting variant="subtle" />
-      <div className="min-h-screen bg-paper flex relative z-10">
-        <DocsSidebar activeSection={activeSection} onSectionChange={setActiveSection} />
-        <main className="flex-1 p-8 lg:p-12 max-w-4xl">
-          {renderSection()}
-        </main>
+      <div className="min-h-screen bg-paper text-ink relative z-10">
+        <MobileDocNav activeSection={activeSection} onSectionChange={setActiveSection} />
+        <div className="flex">
+          <DocsSidebar activeSection={activeSection} onSectionChange={setActiveSection} />
+          <main className="flex-1 min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-12 max-w-4xl">
+            {renderSection()}
+          </main>
+        </div>
       </div>
     </>
   );
